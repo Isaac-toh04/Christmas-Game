@@ -14,6 +14,12 @@ export const teams: Team[] = ['Forensic', 'Social', 'Digital']
 export const roundNumbers: RoundNumber[] = [1, 2, 3]
 export const sections: Section[] = ['Investigate', 'Omniscient Broker', 'Trade Clues']
 
+export const roundPasswords: Record<RoundNumber, string> = {
+  1: 'santaisdead',
+  2: 'whitechristmas',
+  3: '12345',
+}
+
 type RoundClues = Record<Section, Clue[]>
 
 export const clues: Record<Team, Record<RoundNumber, RoundClues>> = {
