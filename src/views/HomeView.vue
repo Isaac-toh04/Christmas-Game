@@ -23,9 +23,9 @@ function confirmTeam() {
 </script>
 
 <template>
-  <h1>Christmas Mystery</h1>
+  <h1 class="site-title">Christmas Mystery</h1>
   <h2>Choose your team</h2>
-  <ul>
+  <ul class="team-list">
     <li v-for="team in teams" :key="team">
       <button type="button" @click="selectTeam(team)">{{ team }}</button>
     </li>
@@ -35,7 +35,7 @@ function confirmTeam() {
     <h2>Join {{ selectedTeam }} team?</h2>
     <p>Confirm your team with the other players before continuing.</p>
     <p>You can't change your team after this.</p>
-    <button type="button" @click="dialog!.close()">Cancel</button>
     <button type="button" @click="confirmTeam">Confirm</button>
+    <button type="button" class="danger" @click="dialog!.close()">Cancel</button>
   </dialog>
 </template>

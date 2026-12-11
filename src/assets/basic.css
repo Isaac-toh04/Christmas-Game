@@ -2,23 +2,69 @@
 
 body {
   margin: 0;
+  font-size: 18px;
   font-family: system-ui, sans-serif;
   line-height: 1.5;
   color: #222;
   background: #f6f6f6;
 }
 
-header {
-  padding: 0.75rem 1rem;
+/* Bottom bar with team, points and My clues. Stays on screen while scrolling. */
+.bottom-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.5rem 1rem;
   background: #2f6f4f;
   color: white;
   font-weight: 600;
 }
 
+.bottom-bar button,
+.bottom-bar button:hover:not(:disabled) {
+  flex-shrink: 0;
+  white-space: nowrap;
+  background: white;
+  color: #2f6f4f;
+}
+
+/* Page fills the screen; each page's content is centred vertically in it. */
+#app {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
 main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 100%;
   max-width: 640px;
   margin: 0 auto;
   padding: 1rem;
+}
+
+h1 {
+  font-size: 1.5rem;
+  overflow-wrap: anywhere;
+}
+
+/* Home page: big title pinned to the top, team choice centred below it. */
+.site-title {
+  margin: 0.5rem 0 auto;
+  font-size: 2.5rem;
+  text-align: center;
+}
+
+.team-list {
+  margin-bottom: auto;
 }
 
 ul {
@@ -26,28 +72,53 @@ ul {
   padding: 0;
 }
 
-li {
-  margin-bottom: 0.5rem;
-}
-
+/* Buttons are filled with white text: dark green normally, light green (.light-green) for
+   anything that costs points, red (.danger) for Cancel/Back. */
 button {
+  min-height: 44px; /* comfortable tap size on phones */
   padding: 0.5rem 1rem;
-  border: 1px solid #2f6f4f;
+  border: none;
   border-radius: 6px;
-  background: white;
-  color: #2f6f4f;
+  background: #2f6f4f;
+  color: white;
   font: inherit;
   cursor: pointer;
 }
 
-button:hover,
-button[type='submit'] {
-  background: #2f6f4f;
-  color: white;
+button.danger {
+  background: #c0392b;
 }
 
-li button {
+button.light-green {
+  background: #4f9a6f;
+}
+
+/* Only real mouse hovers: on phones :hover sticks after a tap. */
+@media (hover: hover) {
+  button:hover:not(:disabled) {
+    background: #245a3f;
+  }
+
+  button.danger:hover:not(:disabled) {
+    background: #a03024;
+  }
+
+  button.light-green:hover:not(:disabled) {
+    background: #43855f;
+  }
+}
+
+/* Team and round pick buttons, and the choices in the carousel: big and easy to hit. */
+li button,
+.choices button {
   width: 100%;
+  min-height: 80px;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+li {
+  margin-bottom: 0.75rem;
 }
 
 input {
@@ -62,6 +133,7 @@ input {
 }
 
 dialog {
+  box-sizing: border-box;
   width: min(90vw, 400px);
   border: none;
   border-radius: 10px;
@@ -72,8 +144,46 @@ dialog::backdrop {
   background: rgba(0, 0, 0, 0.5);
 }
 
-dialog button + button {
-  margin-left: 0.5rem;
+/* Pop-ups and choice rows lay out their content in a column with gaps. */
+dialog form,
+dialog[open]:not(:has(form)),
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+dialog > *,
+dialog form > * {
+  flex: 1 1 100%;
+  margin: 0;
+}
+
+/* Buttons always stack, one per row. */
+dialog button,
+.choices button {
+  flex: 1 1 100%;
+}
+
+dialog button {
+  min-height: 56px;
+}
+
+.back {
+  align-self: flex-start;
+}
+
+/* Small, quiet button at the bottom right, just above My clues, so players don't tap it by accident. */
+.host-reset,
+.host-reset:hover:not(:disabled) {
+  align-self: flex-end;
+  margin-top: auto;
+  min-height: 0;
+  padding: 0.25rem 0.5rem;
+  background: none;
+  color: #888;
+  font-size: 0.85rem;
+  text-decoration: underline;
 }
 
 section,
