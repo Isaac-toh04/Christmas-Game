@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref } from 'vue'
+import { computed, nextTick, onUnmounted, ref, watch, watchEffect } from 'vue'
 import {
   brokerInfoPrice,
   events,
@@ -12,12 +12,14 @@ import {
   MAX_BID,
   MAX_TRADE_PRICE,
   MIN_TRADE_PRICE,
+  roundColors,
   roundNumbers,
   toRoundNumber,
   type ClueType,
   type RoundNumber,
   type TradeItem,
 } from '@/data/game'
+import ClueContent from '@/components/ClueContent.vue'
 import { useGameStore } from '@/stores/game'
 import PriceSlider from '@/components/PriceSlider.vue'
 
@@ -119,9 +121,11 @@ const puzzleTimer = computed(() => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 })
 
+// Starting goes straight into the answer pop-up with the timer running.
 function startPuzzle() {
   game.startPuzzle(round.value)
   now.value = Date.now()
+  openPuzzle()
 }
 
 const puzzleDialog = ref<HTMLDialogElement>()
@@ -136,8 +140,41 @@ function submitPuzzle() {
   game.answerPuzzle(round.value, puzzleChoice.value!)
 }
 
+// The whole site takes the round's colour while on a round page.
+watchEffect(() => {
+  const root = document.documentElement.style
+  root.setProperty('--primary', roundColors[round.value])
+  root.setProperty('--page-bg', `color-mix(in srgb, ${roundColors[round.value]} 14%, white)`)
+})
+onUnmounted(() => {
+  document.documentElement.style.removeProperty('--primary')
+  document.documentElement.style.removeProperty('--page-bg')
+})
+
+// Cards unlock one at a time: Bid, then Event, then Broker, then Trade. Locked cards show greyed out.
+const unlockedCards = computed(() => {
+  if (!game.isBidDone(round.value)) return 1
+  if (!game.isEventDone(round.value, now.value)) return 2
+  if (!game.isBrokerDone(round.value)) return 3
+  return 4
+})
+
+// When a card unlocks, slide it into view.
+const carousel = ref<HTMLDivElement>()
+watch(unlockedCards, async (count, previous) => {
+  if (count <= previous) return
+  await nextTick()
+  carousel.value!.children[count - 1]!.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' })
+})
+
 function formatAmount(amount: number): string {
+  if (amount === 0) return '$0'
   return amount < 0 ? `-$${-amount}` : `+$${amount}`
+}
+
+function resultTone(amount: number): 'gain' | 'loss' | 'zero' {
+  if (amount > 0) return 'gain'
+  return amount < 0 ? 'loss' : 'zero'
 }
 
 // Omniscient Broker: buy this round's info, and in round 2 record winning the guaranteed bid.
@@ -180,40 +217,45 @@ function confirmTrade() {
     <h1>Round {{ round }}</h1>
 
     <!-- Swipe left and right between the sections. -->
-    <div class="carousel">
+    <div ref="carousel" class="carousel">
       <section>
         <h2>Bid</h2>
         <div class="choices">
-          <button type="button" class="light-green" :disabled="game.hasWonClue(round)" @click="openBid">
+          <button type="button" :disabled="game.hasWonClue(round)" @click="openBid">
             {{ game.hasWonClue(round) ? 'Clue won' : 'Select Clue' }}
           </button>
         </div>
       </section>
 
-      <section>
+      <section :class="{ locked: unlockedCards < 2 }" :inert="unlockedCards < 2">
         <h2>Event</h2>
         <p class="subheading">{{ event.title }}</p>
         <div>
           <template v-if="event.kind === 'puzzle'">
-            <p v-if="round in game.eventAmounts">
-              {{ game.eventAmounts[round]! > 0 ? `Correct ${formatAmount(game.eventAmounts[round]!)}` : 'Wrong answer' }}
-            </p>
+            <div v-if="round in game.eventAmounts" :class="['result', resultTone(game.eventAmounts[round]!)]">
+              <span>{{ game.eventAmounts[round]! > 0 ? 'Correct' : 'Wrong answer' }}</span>
+              <strong>{{ formatAmount(game.eventAmounts[round]!) }}</strong>
+            </div>
             <div v-else-if="game.puzzleStartedAt === null" class="choices">
               <button type="button" @click="startPuzzle">Start</button>
             </div>
-            <p v-else-if="puzzleSecondsLeft === 0">Time's up</p>
+            <div v-else-if="puzzleSecondsLeft === 0" class="result zero">
+              <span>Time's up</span>
+              <strong>$0</strong>
+            </div>
             <div v-else class="choices">
               <button type="button" @click="openPuzzle">Answer</button>
             </div>
           </template>
           <template v-else-if="event.kind === 'charge'">
-            <p v-if="round in game.eventAmounts">Applied: {{ formatAmount(game.eventAmounts[round]!) }}</p>
+            <div v-if="round in game.eventAmounts" :class="['result', resultTone(game.eventAmounts[round]!)]">
+              <strong>{{ formatAmount(game.eventAmounts[round]!) }}</strong>
+            </div>
             <template v-else>
               <p v-if="event.amount > game.money" class="error">Not enough money</p>
               <div class="choices">
                 <button
                   type="button"
-                  class="light-green"
                   :disabled="event.amount > game.money"
                   @click="game.applyCharge(round)"
                 >
@@ -222,13 +264,14 @@ function confirmTrade() {
               </div>
             </template>
           </template>
-          <p v-else-if="round in game.eventAmounts">Applied: {{ formatAmount(game.eventAmounts[round]!) }}</p>
+          <div v-else-if="round in game.eventAmounts" :class="['result', resultTone(game.eventAmounts[round]!)]">
+            <strong>{{ formatAmount(game.eventAmounts[round]!) }}</strong>
+          </div>
           <div v-else class="choices">
             <button
               v-for="(outcome, index) in event.outcomes"
               :key="outcome.label"
               type="button"
-              :class="{ 'light-green': outcome.amount < 0 }"
               @click="openEvent(index)"
             >
               {{ outcome.label }} {{ formatAmount(outcome.amount) }}
@@ -237,12 +280,11 @@ function confirmTrade() {
         </div>
       </section>
 
-      <section>
+      <section :class="{ locked: unlockedCards < 3 }" :inert="unlockedCards < 3">
         <h2>Omniscient Broker</h2>
         <div class="choices">
           <button
             type="button"
-            class="light-green"
             :disabled="game.hasBought(brokerItem)"
             @click="brokerDialog!.showModal()"
           >
@@ -251,24 +293,24 @@ function confirmTrade() {
           <button
             v-if="round === GUARANTEED_BID_ROUND"
             type="button"
-            class="light-green"
             :disabled="game.guaranteedBidPrice !== null"
             @click="openGuaranteedBid"
           >
             {{
               game.guaranteedBidPrice === null
-                ? 'Won guaranteed bid'
-                : `Guaranteed bid won ($${game.guaranteedBidPrice})`
+                ? 'Guaranteed Bid'
+                : `Guaranteed Bid won ($${game.guaranteedBidPrice})`
             }}
           </button>
+          <button v-if="!game.isBrokerDone(round)" type="button" @click="game.finishBroker(round)">Done</button>
         </div>
       </section>
 
-      <section>
+      <section :class="{ locked: unlockedCards < 4 }" :inert="unlockedCards < 4">
         <h2>Trade</h2>
         <div>
           <div class="choices">
-            <button type="button" class="light-green" @click="openTrade('buy')">Buy clue</button>
+            <button type="button" @click="openTrade('buy')">Buy clue</button>
             <button type="button" @click="openTrade('sell')">Sell clue</button>
           </div>
         </div>
@@ -308,7 +350,6 @@ function confirmTrade() {
     <p v-if="mode === 'buy' && price > game.money" class="error">Not enough money</p>
     <button
       type="button"
-      :class="{ 'light-green': mode === 'buy' }"
       :disabled="mode === 'buy' && (!pickedItem || price > game.money)"
       @click="confirmTrade"
     >
@@ -333,13 +374,12 @@ function confirmTrade() {
       </fieldset>
       <label v-if="game.hasGuaranteedBid()" class="option">
         <input v-model="useGuaranteedBid" type="checkbox" />
-        Use guaranteed bid
+        Use Guaranteed Bid
       </label>
       <PriceSlider v-if="!useGuaranteedBid" v-model="bidPrice" label="Your Final Bid" :min="0" :max="MAX_BID" />
       <p v-if="bidCost > game.money" class="error">Not enough money</p>
       <button
         type="button"
-        class="light-green"
         :disabled="!bidClueType || bidCost > game.money"
         @click="bidConfirming = true"
       >
@@ -349,7 +389,7 @@ function confirmTrade() {
     </template>
     <template v-else>
       <h2>{{ clueTypeNames[bidClueType!] }} for ${{ bidCost }}?</h2>
-      <button type="button" class="light-green" @click="confirmBid">Confirm</button>
+      <button type="button" @click="confirmBid">Confirm</button>
       <button type="button" class="danger" @click="bidConfirming = false">Back</button>
     </template>
   </dialog>
@@ -383,14 +423,14 @@ function confirmTrade() {
   <dialog ref="brokerDialog">
     <h2>Buy Round {{ round }} broker info?</h2>
     <p v-if="brokerPrice > game.money" class="error">Not enough money</p>
-    <button type="button" class="light-green" :disabled="brokerPrice > game.money" @click="confirmBrokerInfo">
+    <button type="button" :disabled="brokerPrice > game.money" @click="confirmBrokerInfo">
       Confirm
     </button>
     <button type="button" class="danger" @click="brokerDialog!.close()">Cancel</button>
   </dialog>
 
   <dialog ref="guaranteedBidDialog">
-    <h2>Guaranteed bid</h2>
+    <h2>Guaranteed Bid</h2>
     <label>
       Winning price
       <input v-model.number="guaranteedBidPrice" type="number" min="1" step="1" inputmode="numeric" />
@@ -398,7 +438,6 @@ function confirmTrade() {
     <p v-if="guaranteedBidPrice > game.money" class="error">Not enough money</p>
     <button
       type="button"
-      class="light-green"
       :disabled="!Number.isInteger(guaranteedBidPrice) || guaranteedBidPrice < 1 || guaranteedBidPrice > game.money"
       @click="confirmGuaranteedBid"
     >
@@ -412,7 +451,7 @@ function confirmTrade() {
       <h2>New clue</h2>
       <article>
         <h3>{{ describeItem(revealedItem).title }}</h3>
-        <p>{{ describeItem(revealedItem).text }}</p>
+        <ClueContent :clue="describeItem(revealedItem)" />
       </article>
       <button type="button" @click="revealDialog!.close()">Close</button>
     </template>
@@ -425,6 +464,50 @@ function confirmTrade() {
   flex: 1;
   display: flex;
   flex-direction: column;
+}
+
+.round-page h1 {
+  margin: 0 0 0.75rem;
+  color: var(--primary);
+  font-size: 2rem;
+}
+
+/* Not reached yet: greyed out and can't be tapped (inert). */
+.carousel > section.locked {
+  opacity: 0.45;
+  filter: grayscale(1);
+}
+
+/* Event result: a big amount in a coloured box. */
+.result {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 1.25rem;
+  border-radius: 10px;
+  text-align: center;
+  font-weight: 600;
+}
+
+.result strong {
+  font-size: 2.5rem;
+  line-height: 1.1;
+}
+
+.result.gain {
+  background: #e3f3e8;
+  color: #1e6b3a;
+}
+
+.result.loss {
+  background: #fbe4e1;
+  color: #a03024;
+}
+
+.result.zero {
+  background: #eee;
+  color: #555;
 }
 </style>
 
@@ -474,12 +557,12 @@ dialog legend {
   height: 1.25rem;
   margin: 0;
   padding: 0;
-  accent-color: #2f6f4f;
+  accent-color: var(--primary);
 }
 
 .option:has(input:checked) {
-  border-color: #2f6f4f;
-  background: #eaf4ee;
+  border-color: var(--primary);
+  background: var(--primary-tint);
   font-weight: 600;
 }
 

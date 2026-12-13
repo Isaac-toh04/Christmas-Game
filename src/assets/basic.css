@@ -1,12 +1,21 @@
 /* Temporary basic styling. To remove: delete this file and its import in src/main.ts. */
 
+/* Theme colour. Rounds override --primary (see roundColors in src/data/game.ts); the rest follow it. */
+:root {
+  --primary: #2f6f4f;
+  --primary-dark: color-mix(in srgb, var(--primary) 80%, black);
+  --primary-tint: color-mix(in srgb, var(--primary) 12%, white);
+  --primary-track: color-mix(in srgb, var(--primary) 22%, white);
+  --page-bg: #f6f6f6;
+}
+
 body {
   margin: 0;
   font-size: 18px;
   font-family: system-ui, sans-serif;
   line-height: 1.5;
   color: #222;
-  background: #f6f6f6;
+  background: var(--page-bg);
 }
 
 /* Bottom bar with team, points and My clues. Stays on screen while scrolling. */
@@ -19,7 +28,7 @@ body {
   justify-content: space-between;
   gap: 0.5rem;
   padding: 0.5rem 1rem;
-  background: #2f6f4f;
+  background: var(--primary);
   color: white;
   font-weight: 600;
 }
@@ -29,7 +38,7 @@ body {
   flex-shrink: 0;
   white-space: nowrap;
   background: white;
-  color: #2f6f4f;
+  color: var(--primary);
 }
 
 /* Page fills the screen; each page's content is centred vertically in it. */
@@ -72,14 +81,13 @@ ul {
   padding: 0;
 }
 
-/* Buttons are filled with white text: dark green normally, light green (.light-green) for
-   anything that costs points, red (.danger) for Cancel/Back. */
+/* Buttons are filled with white text: the round colour normally, red (.danger) for Cancel/Back. */
 button {
   min-height: 44px; /* comfortable tap size on phones */
   padding: 0.5rem 1rem;
   border: none;
   border-radius: 6px;
-  background: #2f6f4f;
+  background: var(--primary);
   color: white;
   font: inherit;
   cursor: pointer;
@@ -89,22 +97,14 @@ button.danger {
   background: #c0392b;
 }
 
-button.light-green {
-  background: #4f9a6f;
-}
-
 /* Only real mouse hovers: on phones :hover sticks after a tap. */
 @media (hover: hover) {
   button:hover:not(:disabled) {
-    background: #245a3f;
+    background: var(--primary-dark);
   }
 
   button.danger:hover:not(:disabled) {
     background: #a03024;
-  }
-
-  button.light-green:hover:not(:disabled) {
-    background: #43855f;
   }
 }
 

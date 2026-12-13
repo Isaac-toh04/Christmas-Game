@@ -13,12 +13,36 @@ export const clueTypeNames: Record<ClueType, string> = {
   digital: 'Digital',
 }
 
-export interface Clue {
-  title: string
+// One message in a phone chat. Deleted messages show as "This message was deleted".
+export interface ChatMessage {
+  from: 'me' | 'them'
   text: string
+  time: string
+  deleted?: boolean
+  // Shows "Not delivered" under the message.
+  undelivered?: boolean
+}
+
+// Forensic and social clues are plain text. Digital clues are always a phone showing one chat.
+export type TextClue = { title: string; text: string }
+export type PhoneClue = { title: string; phone: { contact: string; messages: ChatMessage[] } }
+export type Clue = TextClue | PhoneClue
+
+// The three clues of one round. The types make sure every digital clue is a phone chat.
+export interface RoundClues {
+  forensic: TextClue
+  social: TextClue
+  digital: PhoneClue
 }
 
 export const roundNumbers: RoundNumber[] = [1, 2, 3]
+
+// Each round has its own theme colour so it's obvious which round a team is on.
+export const roundColors: Record<RoundNumber, string> = {
+  1: '#2f6f4f', // green
+  2: '#2a5d8f', // blue
+  3: '#7a3b69', // plum
+}
 
 export const roundPasswords: Record<RoundNumber, string> = {
   1: 'santaisdead',
@@ -30,21 +54,87 @@ export const roundPasswords: Record<RoundNumber, string> = {
 export const RESET_PASSWORD = '123'
 
 // The clues for each round. Teams win them in the live auction, or buy them in Trade.
-export const clues: Record<RoundNumber, Record<ClueType, Clue>> = {
+export const clues: Record<RoundNumber, RoundClues> = {
   1: {
     forensic: { title: 'Round 1 forensic clue title', text: 'Round 1 forensic clue text' },
     social: { title: 'Round 1 social clue title', text: 'Round 1 social clue text' },
-    digital: { title: 'Round 1 digital clue title', text: 'Round 1 digital clue text' },
+    digital: {
+      title: 'Round 1 digital clue title',
+      phone: {
+        contact: 'Junjie',
+        messages: [
+          { from: 'them', text: 'Round 1 sample message 1', time: '22:00' },
+          { from: 'me', text: 'Round 1 sample message 2', time: '22:07' },
+          { from: 'them', text: 'Round 1 sample message 3', time: '22:14' },
+          { from: 'me', text: 'Round 1 sample message 4', time: '22:21' },
+          { from: 'them', text: 'Round 1 sample message 5', time: '22:28' },
+          { from: 'me', text: 'Round 1 sample message 6', time: '22:35' },
+          { from: 'them', text: 'Round 1 sample message 7', time: '22:42' },
+          { from: 'me', text: 'Round 1 sample message 8', time: '22:49' },
+          { from: 'them', text: 'Round 1 sample message 9', time: '22:56' },
+          { from: 'them', text: '', time: '23:00', deleted: true },
+          { from: 'me', text: 'Round 1 sample message 10', time: '23:03' },
+          { from: 'them', text: 'Round 1 sample message 11', time: '23:10' },
+          { from: 'me', text: 'Round 1 sample message 12', time: '23:17' },
+          { from: 'them', text: 'Round 1 sample message 13', time: '23:24' },
+          { from: 'me', text: 'Round 1 sample message 14', time: '23:31' },
+        ],
+      },
+    },
   },
   2: {
     forensic: { title: 'Round 2 forensic clue title', text: 'Round 2 forensic clue text' },
     social: { title: 'Round 2 social clue title', text: 'Round 2 social clue text' },
-    digital: { title: 'Round 2 digital clue title', text: 'Round 2 digital clue text' },
+    digital: {
+      title: 'Round 2 digital clue title',
+      phone: {
+        contact: 'Contact name',
+        messages: [
+          { from: 'them', text: 'Round 2 sample message 1', time: '07:00' },
+          { from: 'me', text: 'Round 2 sample message 2', time: '07:07' },
+          { from: 'them', text: 'Round 2 sample message 3', time: '07:14' },
+          { from: 'me', text: 'Round 2 sample message 4', time: '07:21' },
+          { from: 'them', text: 'Round 2 sample message 5', time: '07:28' },
+          { from: 'me', text: 'Round 2 sample message 6', time: '07:35' },
+          { from: 'them', text: 'Round 2 sample message 7', time: '07:42' },
+          { from: 'me', text: 'Round 2 sample message 8', time: '07:49' },
+          { from: 'them', text: 'Round 2 sample message 9', time: '07:56' },
+          { from: 'them', text: '', time: '08:00', deleted: true },
+          { from: 'me', text: 'Round 2 sample message 10', time: '08:03' },
+          { from: 'them', text: 'Round 2 sample message 11', time: '08:10' },
+          { from: 'me', text: 'Round 2 sample message 12', time: '08:17' },
+          { from: 'them', text: 'Round 2 sample message 13', time: '08:24' },
+          { from: 'me', text: 'Round 2 sample message 14', time: '08:31' },
+        ],
+      },
+    },
   },
   3: {
     forensic: { title: 'Round 3 forensic clue title', text: 'Round 3 forensic clue text' },
     social: { title: 'Round 3 social clue title', text: 'Round 3 social clue text' },
-    digital: { title: 'Round 3 digital clue title', text: 'Round 3 digital clue text' },
+    digital: {
+      title: 'Round 3 digital clue title',
+      phone: {
+        contact: 'Contact name',
+        messages: [
+          { from: 'them', text: 'Round 3 sample message 1', time: '15:00' },
+          { from: 'me', text: 'Round 3 sample message 2', time: '15:07' },
+          { from: 'them', text: 'Round 3 sample message 3', time: '15:14' },
+          { from: 'me', text: 'Round 3 sample message 4', time: '15:21' },
+          { from: 'them', text: 'Round 3 sample message 5', time: '15:28' },
+          { from: 'me', text: 'Round 3 sample message 6', time: '15:35' },
+          { from: 'them', text: 'Round 3 sample message 7', time: '15:42' },
+          { from: 'me', text: 'Round 3 sample message 8', time: '15:49' },
+          { from: 'them', text: 'Round 3 sample message 9', time: '15:56' },
+          { from: 'them', text: '', time: '16:00', deleted: true },
+          { from: 'me', text: 'Round 3 sample message 10', time: '16:03' },
+          { from: 'them', text: 'Round 3 sample message 11', time: '16:10' },
+          { from: 'me', text: 'Round 3 sample message 12', time: '16:17' },
+          { from: 'them', text: 'Round 3 sample message 13', time: '16:24' },
+          { from: 'me', text: 'Round 3 sample message 14', time: '16:31' },
+        ],
+      },
+    },
   },
 }
 

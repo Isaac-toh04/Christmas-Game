@@ -52,6 +52,8 @@ interface SavedState {
   eventAmounts: Partial<Record<RoundNumber, number>>
   // When the puzzle event's timer started (ms since 1970), or null if not started.
   puzzleStartedAt: number | null
+  // Rounds where the team pressed Done on the Omniscient Broker card.
+  brokerDoneRounds: RoundNumber[]
 }
 
 const NEW_GAME: SavedState = {
@@ -65,6 +67,7 @@ const NEW_GAME: SavedState = {
   guaranteedBidPrice: null,
   eventAmounts: {},
   puzzleStartedAt: null,
+  brokerDoneRounds: [],
 }
 
 // Starts from a new game and overwrites it with whatever was saved, so any field
@@ -88,9 +91,10 @@ export const useGameStore = defineStore('game', () => {
   const guaranteedBidPrice = ref(saved.guaranteedBidPrice)
   const eventAmounts = ref(saved.eventAmounts)
   const puzzleStartedAt = ref(saved.puzzleStartedAt)
+  const brokerDoneRounds = ref<RoundNumber[]>(saved.brokerDoneRounds)
 
   watch(
-    [started, unlockedRounds, money, wonClues, purchases, sales, brokerInfoRounds, guaranteedBidPrice, eventAmounts, puzzleStartedAt],
+    [started, unlockedRounds, money, wonClues, purchases, sales, brokerInfoRounds, guaranteedBidPrice, eventAmounts, puzzleStartedAt, brokerDoneRounds],
     () => {
       const state: SavedState = {
         started: started.value,
@@ -103,6 +107,7 @@ export const useGameStore = defineStore('game', () => {
         guaranteedBidPrice: guaranteedBidPrice.value,
         eventAmounts: eventAmounts.value,
         puzzleStartedAt: puzzleStartedAt.value,
+        brokerDoneRounds: brokerDoneRounds.value,
       }
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
     },
@@ -254,6 +259,27 @@ export const useGameStore = defineStore('game', () => {
     sales.value.push({ round, price })
   }
 
+  // Each card in a round is shown only once the one before it is done. Trade is last, so it has no check.
+  function isBidDone(round: RoundNumber): boolean {
+    return hasWonClue(round)
+  }
+
+  // A bonus event only applies to some teams, so it never holds up the next card.
+  function isEventDone(round: RoundNumber, now: number): boolean {
+    if (events[round].kind === 'outcomes') return true
+    if (round in eventAmounts.value) return true
+    return events[round].kind === 'puzzle' && puzzleStartedAt.value !== null && puzzleSecondsLeft(round, now) === 0
+  }
+
+  function isBrokerDone(round: RoundNumber): boolean {
+    return brokerDoneRounds.value.includes(round)
+  }
+
+  function finishBroker(round: RoundNumber): void {
+    if (isBrokerDone(round)) throw new Error(`Broker already done in round ${round}`)
+    brokerDoneRounds.value.push(round)
+  }
+
   // Back to a brand-new game: not started, starting money, nothing unlocked or decided.
   function reset(): void {
     const fresh = structuredClone(NEW_GAME)
@@ -267,6 +293,7 @@ export const useGameStore = defineStore('game', () => {
     guaranteedBidPrice.value = fresh.guaranteedBidPrice
     eventAmounts.value = fresh.eventAmounts
     puzzleStartedAt.value = fresh.puzzleStartedAt
+    brokerDoneRounds.value = fresh.brokerDoneRounds
   }
 
   return {
@@ -281,6 +308,11 @@ export const useGameStore = defineStore('game', () => {
     guaranteedBidPrice,
     eventAmounts,
     puzzleStartedAt,
+    brokerDoneRounds,
+    isBidDone,
+    isEventDone,
+    isBrokerDone,
+    finishBroker,
     startGame,
     isUnlocked,
     unlockRound,

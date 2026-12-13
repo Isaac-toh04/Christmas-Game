@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { describeItem, roundNumbers } from '@/data/game'
+import { describeItem, roundNumbers, type Clue } from '@/data/game'
+import ClueContent from '@/components/ClueContent.vue'
 import { useGameStore } from '@/stores/game'
 
 const game = useGameStore()
 
 interface LogEntry {
   source: string
-  title: string
-  text: string
+  clue: Clue
   isBroker: boolean
 }
 
@@ -18,18 +18,17 @@ const rounds = computed(() =>
     const entries: LogEntry[] = []
     for (const w of game.wonClues.filter((w) => w.round === round)) {
       const won = describeItem({ kind: 'clue', round, clueType: w.clueType })
-      entries.push({ source: `Won in auction ($${w.price})`, title: won.title, text: won.text, isBroker: false })
+      entries.push({ source: `Won in auction ($${w.price})`, clue: won, isBroker: false })
     }
     if (game.brokerInfoRounds.includes(round)) {
       const info = describeItem({ kind: 'broker', round })
-      entries.push({ source: 'Omniscient Broker', title: info.title, text: info.text, isBroker: true })
+      entries.push({ source: 'Omniscient Broker', clue: info, isBroker: true })
     }
     for (const p of game.purchases.filter((p) => p.round === round)) {
       const bought = describeItem(p.item)
       entries.push({
         source: `Bought in Trade ($${p.price})`,
-        title: bought.title,
-        text: bought.text,
+        clue: bought,
         isBroker: p.item.kind === 'broker',
       })
     }
@@ -54,20 +53,20 @@ function open(entry: LogEntry) {
       <p v-if="entries.length === 0" class="empty">No clues yet.</p>
       <button
         v-for="entry in entries"
-        :key="entry.source + entry.title"
+        :key="entry.source + entry.clue.title"
         type="button"
         :class="['clue-title', { broker: entry.isBroker }]"
         @click="open(entry)"
       >
-        {{ entry.title }}
+        {{ entry.clue.title }}
       </button>
     </section>
 
     <dialog ref="clueDialog">
       <template v-if="openEntry">
         <small>{{ openEntry.source }}</small>
-        <h2>{{ openEntry.title }}</h2>
-        <p>{{ openEntry.text }}</p>
+        <h2>{{ openEntry.clue.title }}</h2>
+        <ClueContent :clue="openEntry.clue" />
         <button type="button" @click="clueDialog!.close()">Close</button>
       </template>
     </dialog>
@@ -85,7 +84,7 @@ function open(entry: LogEntry) {
 }
 
 .clue-log small {
-  color: #2f6f4f;
+  color: var(--primary);
   font-weight: 600;
 }
 

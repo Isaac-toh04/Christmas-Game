@@ -50,7 +50,7 @@ function step(by: number) {
   padding: 0;
   border: none;
   background: transparent;
-  accent-color: #2f6f4f;
+  accent-color: var(--primary);
   touch-action: pan-y;
   appearance: none;
   -webkit-appearance: none;
@@ -59,7 +59,7 @@ function step(by: number) {
 .price-row input[type='range']::-webkit-slider-runnable-track {
   height: 10px;
   border-radius: 5px;
-  background: #d6e6dc;
+  background: var(--primary-track);
 }
 
 .price-row input[type='range']::-webkit-slider-thumb {
@@ -68,7 +68,7 @@ function step(by: number) {
   height: 32px;
   margin-top: -11px;
   border-radius: 50%;
-  background: #2f6f4f;
+  background: var(--primary);
   border: 3px solid white;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
 }
@@ -76,14 +76,14 @@ function step(by: number) {
 .price-row input[type='range']::-moz-range-track {
   height: 10px;
   border-radius: 5px;
-  background: #d6e6dc;
+  background: var(--primary-track);
 }
 
 .price-row input[type='range']::-moz-range-thumb {
   width: 26px;
   height: 26px;
   border-radius: 50%;
-  background: #2f6f4f;
+  background: var(--primary);
   border: 3px solid white;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
 }
