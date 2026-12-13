@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { brokerInfo, clues, roundNumbers } from '@/data/game'
+import { computed, ref } from 'vue'
+import { describeItem, roundNumbers } from '@/data/game'
 import { useGameStore } from '@/stores/game'
 
 const game = useGameStore()
@@ -9,29 +9,42 @@ interface LogEntry {
   source: string
   title: string
   text: string
+  isBroker: boolean
 }
 
-// Everything the team has obtained, grouped by round: their own clue, bought broker info, traded clue.
+// Everything the team has obtained, grouped by round: won in the auction, bought from the broker or in Trade.
 const rounds = computed(() =>
   roundNumbers.map((round) => {
-    const team = game.team
-    if (!team) throw new Error('No team chosen')
     const entries: LogEntry[] = []
-    const ownClue = clues[team][round]
-    if (game.isRevealed(ownClue.id)) {
-      entries.push({ source: 'Investigate', title: ownClue.title, text: ownClue.text })
+    for (const w of game.wonClues.filter((w) => w.round === round)) {
+      const won = describeItem({ kind: 'clue', round, clueType: w.clueType })
+      entries.push({ source: `Won in auction ($${w.price})`, title: won.title, text: won.text, isBroker: false })
     }
-    if (game.brokerChoices[round] === 'buy-info') {
-      entries.push({ source: 'Omniscient Broker', title: 'Broker info', text: brokerInfo[round as 1 | 2] })
+    if (game.brokerInfoRounds.includes(round)) {
+      const info = describeItem({ kind: 'broker', round })
+      entries.push({ source: 'Omniscient Broker', title: info.title, text: info.text, isBroker: true })
     }
-    const tradedWith = game.trades[round]
-    if (tradedWith) {
-      const traded = clues[tradedWith][round]
-      entries.push({ source: `Trade with ${tradedWith}`, title: traded.title, text: traded.text })
+    for (const p of game.purchases.filter((p) => p.round === round)) {
+      const bought = describeItem(p.item)
+      entries.push({
+        source: `Bought in Trade ($${p.price})`,
+        title: bought.title,
+        text: bought.text,
+        isBroker: p.item.kind === 'broker',
+      })
     }
     return { round, entries }
   }),
 )
+
+// Only titles are listed; tapping one opens the full clue in a pop-up on top of My clues.
+const clueDialog = ref<HTMLDialogElement>()
+const openEntry = ref<LogEntry | null>(null)
+
+function open(entry: LogEntry) {
+  openEntry.value = entry
+  clueDialog.value!.showModal()
+}
 </script>
 
 <template>
@@ -39,12 +52,25 @@ const rounds = computed(() =>
     <section v-for="{ round, entries } in rounds" :key="round">
       <h3>Round {{ round }}</h3>
       <p v-if="entries.length === 0" class="empty">No clues yet.</p>
-      <article v-for="entry in entries" :key="entry.source">
-        <small>{{ entry.source }}</small>
-        <h4>{{ entry.title }}</h4>
-        <p>{{ entry.text }}</p>
-      </article>
+      <button
+        v-for="entry in entries"
+        :key="entry.source + entry.title"
+        type="button"
+        :class="['clue-title', { broker: entry.isBroker }]"
+        @click="open(entry)"
+      >
+        {{ entry.title }}
+      </button>
     </section>
+
+    <dialog ref="clueDialog">
+      <template v-if="openEntry">
+        <small>{{ openEntry.source }}</small>
+        <h2>{{ openEntry.title }}</h2>
+        <p>{{ openEntry.text }}</p>
+        <button type="button" @click="clueDialog!.close()">Close</button>
+      </template>
+    </dialog>
   </div>
 </template>
 
@@ -58,19 +84,23 @@ const rounds = computed(() =>
   margin: 0 0 0.5rem;
 }
 
-.clue-log article {
-  margin-bottom: 0.5rem;
-  padding: 0.75rem;
-}
-
-.clue-log h4,
-.clue-log p {
-  margin: 0.25rem 0 0;
-}
-
 .clue-log small {
   color: #2f6f4f;
   font-weight: 600;
+}
+
+.clue-title {
+  display: block;
+  width: 100%;
+  margin-bottom: 0.5rem;
+  text-align: left;
+}
+
+/* Broker info stands out in yellow. Dark text, since white is unreadable on yellow. */
+.clue-title.broker,
+.clue-title.broker:hover:not(:disabled) {
+  background: #f7dc6f;
+  color: #222;
 }
 
 .empty {

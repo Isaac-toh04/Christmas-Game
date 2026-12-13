@@ -1,15 +1,23 @@
-// All game content lives here. Edit this file to change teams, rounds and clues.
+// All game content lives here. Edit this file to change rounds and clues.
 
-export type Team = 'Forensic' | 'Social' | 'Digital'
 export type RoundNumber = 1 | 2 | 3
 
+// Every round has one clue of each type.
+export type ClueType = 'forensic' | 'social' | 'digital'
+
+export const clueTypes: ClueType[] = ['forensic', 'social', 'digital']
+
+export const clueTypeNames: Record<ClueType, string> = {
+  forensic: 'Forensic',
+  social: 'Social',
+  digital: 'Digital',
+}
+
 export interface Clue {
-  id: string
   title: string
   text: string
 }
 
-export const teams: Team[] = ['Forensic', 'Social', 'Digital']
 export const roundNumbers: RoundNumber[] = [1, 2, 3]
 
 export const roundPasswords: Record<RoundNumber, string> = {
@@ -21,58 +29,104 @@ export const roundPasswords: Record<RoundNumber, string> = {
 // Only the host knows this. It wipes the game on a device so it can be played again.
 export const RESET_PASSWORD = '123'
 
-// Each team has one clue per round. Investigate reveals it, Pass skips it.
-export const clues: Record<Team, Record<RoundNumber, Clue>> = {
-  Forensic: {
-    1: { id: 'forensic-r1', title: 'Forensic Round 1 title', text: 'Forensic Round 1 text' },
-    2: { id: 'forensic-r2', title: 'Forensic Round 2 title', text: 'Forensic Round 2 text' },
-    3: { id: 'forensic-r3', title: 'Forensic Round 3 title', text: 'Forensic Round 3 text' },
+// The clues for each round. Teams win them in the live auction, or buy them in Trade.
+export const clues: Record<RoundNumber, Record<ClueType, Clue>> = {
+  1: {
+    forensic: { title: 'Round 1 forensic clue title', text: 'Round 1 forensic clue text' },
+    social: { title: 'Round 1 social clue title', text: 'Round 1 social clue text' },
+    digital: { title: 'Round 1 digital clue title', text: 'Round 1 digital clue text' },
   },
-  Social: {
-    1: { id: 'social-r1', title: 'Social Round 1 title', text: 'Social Round 1 text' },
-    2: { id: 'social-r2', title: 'Social Round 2 title', text: 'Social Round 2 text' },
-    3: { id: 'social-r3', title: 'Social Round 3 title', text: 'Social Round 3 text' },
+  2: {
+    forensic: { title: 'Round 2 forensic clue title', text: 'Round 2 forensic clue text' },
+    social: { title: 'Round 2 social clue title', text: 'Round 2 social clue text' },
+    digital: { title: 'Round 2 digital clue title', text: 'Round 2 digital clue text' },
   },
-  Digital: {
-    1: { id: 'digital-r1', title: 'Digital Round 1 title', text: 'Digital Round 1 text' },
-    2: { id: 'digital-r2', title: 'Digital Round 2 title', text: 'Digital Round 2 text' },
-    3: { id: 'digital-r3', title: 'Digital Round 3 title', text: 'Digital Round 3 text' },
+  3: {
+    forensic: { title: 'Round 3 forensic clue title', text: 'Round 3 forensic clue text' },
+    social: { title: 'Round 3 social clue title', text: 'Round 3 social clue text' },
+    digital: { title: 'Round 3 digital clue title', text: 'Round 3 digital clue text' },
   },
 }
 
-// Trading costs this many points, unless the Omniscient Broker made it free.
-export const TRADE_COST = 1
+// Highest bid allowed in the live auction. $0 covers free and auto-assigned clues.
+export const MAX_BID = 30
 
-export type BrokerChoice = 'buy-info' | 'free-trade' | 'skip-trade'
+// Price range for buying or selling a clue between teams.
+export const MIN_TRADE_PRICE = 30
+export const MAX_TRADE_PRICE = 60
 
-// What the Omniscient Broker offers each round. Teams pick exactly one. Round 3 has no broker.
-export const brokerOptions: Record<RoundNumber, BrokerChoice[]> = {
-  1: ['buy-info', 'free-trade'],
-  2: ['buy-info', 'skip-trade'],
-  3: [],
+// One event per round. Either the host announces an outcome and the team applies it,
+// or the team answers a timed puzzle and only the correct answer earns the reward.
+export type GameEvent =
+  | { kind: 'outcomes'; title: string; outcomes: { label: string; amount: number }[] }
+  | { kind: 'puzzle'; title: string; options: string[]; answer: string; reward: number; seconds: number }
+  | { kind: 'charge'; title: string; amount: number }
+
+export const events: Record<RoundNumber, GameEvent> = {
+  1: {
+    kind: 'outcomes',
+    title: 'The rich get richer',
+    outcomes: [
+      { label: 'Richest team', amount: 30 },
+      { label: 'All tied', amount: 10 },
+    ],
+  },
+  2: {
+    kind: 'puzzle',
+    title: 'The broker is bored',
+    options: ['Box 1', 'Box 2', 'Box 3', 'Box 4'],
+    answer: 'Box 1',
+    reward: 30,
+    seconds: 4 * 60,
+  },
+  3: {
+    kind: 'charge',
+    title: 'Final event phase',
+    amount: 25,
+  },
 }
 
-export const brokerLabels: Record<BrokerChoice, string> = {
-  'buy-info': 'Buy info (-1 point)',
-  'free-trade': 'Free trade this round (still only one trade)',
-  'skip-trade': 'Skip trading this round (+1 point)',
+// What the Omniscient Broker charges for its info each round.
+export const brokerInfoPrice: Record<RoundNumber, number> = {
+  1: 50,
+  2: 55,
+  3: 50,
 }
+
+// Round 2 only: one team wins this from the broker in a live auction. Their next bid is free and won.
+export const GUARANTEED_BID_ROUND: RoundNumber = 2
 
 // Extra info a team can buy from the Omniscient Broker. Same for every team, different each round.
-export const brokerInfo: Record<1 | 2, string> = {
+export const brokerInfo: Record<RoundNumber, string> = {
   1: 'Round 1 broker info',
   2: 'Round 2 broker info',
+  3: 'Round 3 broker info',
 }
 
 // URL params arrive as strings, so check them before using them as keys.
-export function toTeam(value: string): Team {
-  const team = teams.find((t) => t === value)
-  if (!team) throw new Error(`Team "${value}" does not exist`)
-  return team
-}
-
 export function toRoundNumber(value: string): RoundNumber {
   const round = roundNumbers.find((r) => String(r) === value)
   if (!round) throw new Error(`Round "${value}" does not exist`)
   return round
+}
+
+// What can be bought in Trade: one of the round's clues, or the Omniscient Broker's info from a round.
+export type TradeItem = { kind: 'clue'; round: RoundNumber; clueType: ClueType } | { kind: 'broker'; round: RoundNumber }
+
+// Unique per item, for telling items apart.
+export function itemId(item: TradeItem): string {
+  if (item.kind === 'clue') return `r${item.round}-${item.clueType}`
+  return `broker-r${item.round}`
+}
+
+// The item's full content, shown once obtained.
+export function describeItem(item: TradeItem): Clue {
+  if (item.kind === 'clue') return clues[item.round][item.clueType]
+  return { title: `Round ${item.round} broker info`, text: brokerInfo[item.round] }
+}
+
+// The item's name in pick lists, before it is obtained.
+export function itemName(item: TradeItem): string {
+  if (item.kind === 'clue') return clueTypeNames[item.clueType]
+  return `Round ${item.round}`
 }

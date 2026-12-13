@@ -1,11 +1,9 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { RESET_PASSWORD, roundNumbers, roundPasswords, toTeam, type RoundNumber } from '@/data/game'
+import { RESET_PASSWORD, roundNumbers, roundPasswords, type RoundNumber } from '@/data/game'
 import { useGameStore } from '@/stores/game'
 
-const props = defineProps<{ team: string }>()
-const team = computed(() => toTeam(props.team))
 const router = useRouter()
 const game = useGameStore()
 
@@ -15,7 +13,7 @@ const passwordInput = ref('')
 const wrongPassword = ref(false)
 
 function goToRound(round: RoundNumber) {
-  router.push(`/team/${team.value}/round/${round}`)
+  router.push(`/round/${round}`)
 }
 
 function selectRound(round: RoundNumber) {
@@ -61,12 +59,20 @@ function unlock() {
 </script>
 
 <template>
-  <h1>Select Round</h1>
-  <ul>
-    <li v-for="round in roundNumbers" :key="round">
-      <button type="button" @click="selectRound(round)">Round {{ round }}</button>
-    </li>
-  </ul>
+  <div class="round-select">
+    <h1>Select Round</h1>
+    <!-- Swipe left and right between the rounds. -->
+    <div class="carousel">
+      <section v-for="round in roundNumbers" :key="round">
+        <h2>Round {{ round }}</h2>
+        <div class="choices">
+          <button type="button" @click="selectRound(round)">
+            {{ game.isUnlocked(round) ? 'Open' : 'Unlock with password' }}
+          </button>
+        </div>
+      </section>
+    </div>
+  </div>
   <button type="button" class="host-reset" @click="openResetDialog">Reset game</button>
 
   <dialog ref="dialog">
@@ -85,7 +91,7 @@ function unlock() {
   <dialog ref="resetDialog">
     <form @submit.prevent="resetGame">
       <h2>Reset game?</h2>
-      <p>This wipes the team, points and all clues on this device. Host only.</p>
+      <p>This wipes the money and all clues on this device. Host only.</p>
       <label>
         Host password
         <input v-model="resetPasswordInput" type="password" />
@@ -96,3 +102,12 @@ function unlock() {
     </form>
   </dialog>
 </template>
+
+<style scoped>
+/* Fill the space above the reset link; the carousel takes whatever is left. */
+.round-select {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+</style>

@@ -1,30 +1,70 @@
 import { ref, watch } from 'vue'
 import { defineStore } from 'pinia'
-import { brokerOptions, clues, TRADE_COST, type BrokerChoice, type RoundNumber, type Team } from '@/data/game'
+import {
+  brokerInfoPrice,
+  events,
+  describeItem,
+  itemId,
+  GUARANTEED_BID_ROUND,
+  MAX_BID,
+  MAX_TRADE_PRICE,
+  MIN_TRADE_PRICE,
+  type ClueType,
+  type RoundNumber,
+  type TradeItem,
+} from '@/data/game'
 
-const STORAGE_KEY = 'game-state'
-const STARTING_POINTS = 10
+// Bump the number when the saved shape changes, so older saves are ignored instead of crashing.
+const STORAGE_KEY = 'game-state-v2'
+const STARTING_MONEY = 100 // Placeholder: starting amount not decided yet.
+
+export interface Purchase {
+  round: RoundNumber
+  item: TradeItem
+  price: number
+}
+
+// A clue won in the live auction, recorded by the team after the host announces it.
+export interface WonClue {
+  round: RoundNumber
+  clueType: ClueType
+  price: number
+  usedGuaranteedBid: boolean
+}
+
+export interface Sale {
+  round: RoundNumber
+  price: number
+}
 
 interface SavedState {
-  team: Team | null
+  started: boolean
   unlockedRounds: RoundNumber[]
-  points: number
-  revealedClueIds: string[]
-  passedClueIds: string[]
-  // Per round: the team traded with, or null for no trade. Missing means not decided yet.
-  trades: Partial<Record<RoundNumber, Team | null>>
-  // Per round: what was picked from the Omniscient Broker. Missing means not decided yet.
-  brokerChoices: Partial<Record<RoundNumber, BrokerChoice>>
+  money: number
+  wonClues: WonClue[]
+  purchases: Purchase[]
+  sales: Sale[]
+  // Rounds whose broker info was bought from the broker.
+  brokerInfoRounds: RoundNumber[]
+  // What was paid for the round 2 guaranteed bid, or null if this team didn't win it.
+  guaranteedBidPrice: number | null
+  // Per round: the money change applied from the event. Missing means not applied.
+  eventAmounts: Partial<Record<RoundNumber, number>>
+  // When the puzzle event's timer started (ms since 1970), or null if not started.
+  puzzleStartedAt: number | null
 }
 
 const NEW_GAME: SavedState = {
-  team: null,
+  started: false,
   unlockedRounds: [],
-  points: STARTING_POINTS,
-  revealedClueIds: [],
-  passedClueIds: [],
-  trades: {},
-  brokerChoices: {},
+  money: STARTING_MONEY,
+  wonClues: [],
+  purchases: [],
+  sales: [],
+  brokerInfoRounds: [],
+  guaranteedBidPrice: null,
+  eventAmounts: {},
+  puzzleStartedAt: null,
 }
 
 // Starts from a new game and overwrites it with whatever was saved, so any field
@@ -38,35 +78,39 @@ function load(): SavedState {
 // Game metadata shared by every page. Saved in the browser so a refresh keeps it.
 export const useGameStore = defineStore('game', () => {
   const saved = load()
-  const team = ref<Team | null>(saved.team)
+  const started = ref(saved.started)
   const unlockedRounds = ref<RoundNumber[]>(saved.unlockedRounds)
-  const points = ref(saved.points)
-  const revealedClueIds = ref<string[]>(saved.revealedClueIds)
-  const passedClueIds = ref<string[]>(saved.passedClueIds)
-  const trades = ref(saved.trades)
-  const brokerChoices = ref(saved.brokerChoices)
+  const money = ref(saved.money)
+  const wonClues = ref<WonClue[]>(saved.wonClues)
+  const purchases = ref<Purchase[]>(saved.purchases)
+  const sales = ref<Sale[]>(saved.sales)
+  const brokerInfoRounds = ref<RoundNumber[]>(saved.brokerInfoRounds)
+  const guaranteedBidPrice = ref(saved.guaranteedBidPrice)
+  const eventAmounts = ref(saved.eventAmounts)
+  const puzzleStartedAt = ref(saved.puzzleStartedAt)
 
   watch(
-    [team, unlockedRounds, points, revealedClueIds, passedClueIds, trades, brokerChoices],
+    [started, unlockedRounds, money, wonClues, purchases, sales, brokerInfoRounds, guaranteedBidPrice, eventAmounts, puzzleStartedAt],
     () => {
       const state: SavedState = {
-        team: team.value,
+        started: started.value,
         unlockedRounds: unlockedRounds.value,
-        points: points.value,
-        revealedClueIds: revealedClueIds.value,
-        passedClueIds: passedClueIds.value,
-        trades: trades.value,
-        brokerChoices: brokerChoices.value,
+        money: money.value,
+        wonClues: wonClues.value,
+        purchases: purchases.value,
+        sales: sales.value,
+        brokerInfoRounds: brokerInfoRounds.value,
+        guaranteedBidPrice: guaranteedBidPrice.value,
+        eventAmounts: eventAmounts.value,
+        puzzleStartedAt: puzzleStartedAt.value,
       }
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
     },
     { deep: true },
   )
 
-  // A team can only be chosen once.
-  function chooseTeam(chosen: Team): void {
-    if (team.value) throw new Error(`Team already chosen: ${team.value}`)
-    team.value = chosen
+  function startGame(): void {
+    started.value = true
   }
 
   function isUnlocked(round: RoundNumber): boolean {
@@ -77,123 +121,183 @@ export const useGameStore = defineStore('game', () => {
     if (!isUnlocked(round)) unlockedRounds.value.push(round)
   }
 
-  function addPoints(amount: number): void {
-    points.value += amount
+  function addMoney(amount: number): void {
+    money.value += amount
   }
 
-  function spendPoints(amount: number): void {
-    if (amount > points.value) throw new Error(`Not enough points: have ${points.value}, need ${amount}`)
-    points.value -= amount
+  function spendMoney(amount: number): void {
+    if (amount > money.value) throw new Error(`Not enough money: have $${money.value}, need $${amount}`)
+    money.value -= amount
   }
 
-  function isRevealed(clueId: string): boolean {
-    return revealedClueIds.value.includes(clueId)
+  // Buying this round's info straight from the broker, at the broker's price.
+  function buyBrokerInfo(round: RoundNumber): void {
+    if (hasBought({ kind: 'broker', round })) throw new Error(`Round ${round} broker info already bought`)
+    spendMoney(brokerInfoPrice[round])
+    brokerInfoRounds.value.push(round)
   }
 
-  function isPassed(clueId: string): boolean {
-    return passedClueIds.value.includes(clueId)
+  // Applying one outcome of the round's event. Only one per round.
+  function applyEvent(round: RoundNumber, outcomeIndex: number): void {
+    if (round in eventAmounts.value) throw new Error(`Event already applied in round ${round}`)
+    const event = events[round]
+    if (event.kind !== 'outcomes') throw new Error(`Round ${round} event has no outcomes`)
+    const outcome = event.outcomes[outcomeIndex]
+    if (!outcome) throw new Error(`Round ${round} event has no outcome ${outcomeIndex}`)
+    if (outcome.amount < 0) spendMoney(-outcome.amount)
+    else addMoney(outcome.amount)
+    eventAmounts.value[round] = outcome.amount
   }
 
-  function isDecided(clueId: string): boolean {
-    return isRevealed(clueId) || isPassed(clueId)
+  // A charge event takes its amount as soon as the team presses Start. Only once.
+  function applyCharge(round: RoundNumber): void {
+    const event = events[round]
+    if (event.kind !== 'charge') throw new Error(`Round ${round} event is not a charge`)
+    if (round in eventAmounts.value) throw new Error(`Event already applied in round ${round}`)
+    spendMoney(event.amount)
+    eventAmounts.value[round] = -event.amount
   }
 
-  // Investigating costs 1 point and reveals the clue.
-  function investigate(clueId: string): void {
-    if (isDecided(clueId)) throw new Error(`Clue already decided: ${clueId}`)
-    spendPoints(1)
-    revealedClueIds.value.push(clueId)
+  function puzzleEvent(round: RoundNumber) {
+    const event = events[round]
+    if (event.kind !== 'puzzle') throw new Error(`Round ${round} event is not a puzzle`)
+    return event
   }
 
-  // Passing costs nothing, and the clue is skipped for good.
-  function pass(clueId: string): void {
-    if (isDecided(clueId)) throw new Error(`Clue already decided: ${clueId}`)
-    passedClueIds.value.push(clueId)
+  // Starting the puzzle's timer. Only once.
+  function startPuzzle(round: RoundNumber): void {
+    puzzleEvent(round)
+    if (puzzleStartedAt.value !== null) throw new Error('Puzzle already started')
+    puzzleStartedAt.value = Date.now()
   }
 
-  // Each round goes in order: Investigate, then Omniscient Broker, then Trade Clues.
-  function isInvestigateDone(round: RoundNumber): boolean {
-    if (!team.value) throw new Error('No team chosen')
-    return isDecided(clues[team.value][round].id)
+  // Seconds left on the puzzle timer; 0 once time is up.
+  function puzzleSecondsLeft(round: RoundNumber, now: number): number {
+    if (puzzleStartedAt.value === null) throw new Error('Puzzle not started')
+    const elapsed = Math.floor((now - puzzleStartedAt.value) / 1000)
+    return Math.max(0, puzzleEvent(round).seconds - elapsed)
   }
 
-  function hasBroker(round: RoundNumber): boolean {
-    return brokerOptions[round].length > 0
+  // One answer per team, within the time limit. Only the correct answer earns the reward.
+  function answerPuzzle(round: RoundNumber, choice: string): void {
+    const event = puzzleEvent(round)
+    if (round in eventAmounts.value) throw new Error(`Event already applied in round ${round}`)
+    if (puzzleSecondsLeft(round, Date.now()) === 0) throw new Error('Time is up')
+    const amount = choice === event.answer ? event.reward : 0
+    addMoney(amount)
+    eventAmounts.value[round] = amount
   }
 
-  function isBrokerDone(round: RoundNumber): boolean {
-    return !hasBroker(round) || round in brokerChoices.value
+  // Recording that this team won the round 2 guaranteed bid in the live auction, and what it paid.
+  function winGuaranteedBid(round: RoundNumber, price: number): void {
+    if (round !== GUARANTEED_BID_ROUND) throw new Error(`The guaranteed bid is only offered in round ${GUARANTEED_BID_ROUND}`)
+    if (guaranteedBidPrice.value !== null) throw new Error('Guaranteed bid already won')
+    if (!Number.isInteger(price) || price < 1) throw new Error(`Price must be a whole number of at least $1, got ${price}`)
+    spendMoney(price)
+    guaranteedBidPrice.value = price
   }
 
-  function chooseBroker(round: RoundNumber, choice: BrokerChoice): void {
-    if (!isInvestigateDone(round)) throw new Error(`Finish Investigate in round ${round} first`)
-    if (!hasBroker(round)) throw new Error(`No broker in round ${round}`)
-    if (isBrokerDone(round)) throw new Error(`Broker already decided for round ${round}`)
-    if (!brokerOptions[round].includes(choice)) throw new Error(`${choice} is not offered in round ${round}`)
-    if (choice === 'buy-info') spendPoints(1)
-    if (choice === 'skip-trade') {
-      addPoints(1)
-      trades.value[round] = null
+  function checkPrice(price: number): void {
+    if (!Number.isInteger(price) || price < MIN_TRADE_PRICE || price > MAX_TRADE_PRICE) {
+      throw new Error(`Price must be a whole number from $${MIN_TRADE_PRICE} to $${MAX_TRADE_PRICE}, got ${price}`)
     }
-    brokerChoices.value[round] = choice
   }
 
-  function tradeCost(round: RoundNumber): number {
-    return brokerChoices.value[round] === 'free-trade' ? 0 : TRADE_COST
+  // A won guaranteed bid that hasn't been used on a clue yet.
+  function hasGuaranteedBid(): boolean {
+    return guaranteedBidPrice.value !== null && !wonClues.value.some((w) => w.usedGuaranteedBid)
   }
 
-  function hasDecidedTrade(round: RoundNumber): boolean {
-    return round in trades.value
+  // A team stops bidding once it has won a clue in a round.
+  function hasWonClue(round: RoundNumber): boolean {
+    return wonClues.value.some((w) => w.round === round)
   }
 
-  // Trading shows the chosen team's clue for this round. One trade per round.
-  function trade(round: RoundNumber, withTeam: Team | null): void {
-    if (!isInvestigateDone(round)) throw new Error(`Finish Investigate in round ${round} first`)
-    if (!isBrokerDone(round)) throw new Error(`Finish Omniscient Broker in round ${round} first`)
-    if (hasDecidedTrade(round)) throw new Error(`Trade already decided for round ${round}`)
-    if (withTeam === team.value) throw new Error('Cannot trade with your own team')
-    if (!withTeam && brokerChoices.value[round] === 'free-trade') throw new Error('A free trade must be used')
-    if (withTeam) spendPoints(tradeCost(round))
-    trades.value[round] = withTeam
+  // Recording a clue won in the live auction. A guaranteed bid makes it free.
+  function winClue(round: RoundNumber, clueType: ClueType, price: number, useGuaranteedBid: boolean): void {
+    if (hasWonClue(round)) throw new Error(`Already won a clue in round ${round}`)
+    const item: TradeItem = { kind: 'clue', round, clueType }
+    if (hasBought(item)) throw new Error(`Already have ${describeItem(item).title}`)
+    if (useGuaranteedBid && !hasGuaranteedBid()) throw new Error('No unused guaranteed bid')
+    const paid = useGuaranteedBid ? 0 : price
+    if (!Number.isInteger(paid) || paid < 0 || paid > MAX_BID) {
+      throw new Error(`Bid must be a whole number from $0 to $${MAX_BID}, got ${paid}`)
+    }
+    spendMoney(paid)
+    wonClues.value.push({ round, clueType, price: paid, usedGuaranteedBid: useGuaranteedBid })
   }
 
-  // Back to a brand-new game: no team, starting points, nothing unlocked or decided.
+  // Owned already: won in the auction, bought in Trade, or (for broker info) bought from the broker.
+  function hasBought(item: TradeItem): boolean {
+    if (item.kind === 'broker' && brokerInfoRounds.value.includes(item.round)) return true
+    if (item.kind === 'clue' && wonClues.value.some((w) => w.round === item.round && w.clueType === item.clueType)) {
+      return true
+    }
+    return purchases.value.some((p) => itemId(p.item) === itemId(item))
+  }
+
+  // Buying from another team: pay them in person, and the clue or broker info shows up here.
+  // Broker info can be from this round or an earlier one; a clue only from this round.
+  function buyClue(round: RoundNumber, item: TradeItem, price: number): void {
+    if (item.kind === 'clue' && item.round !== round) throw new Error(`Can only buy round ${round} clues now`)
+    if (item.kind === 'broker' && item.round > round) throw new Error(`Round ${item.round} broker info is not out yet`)
+    if (hasBought(item)) throw new Error(`Already bought ${describeItem(item).title}`)
+    checkPrice(price)
+    spendMoney(price)
+    purchases.value.push({ round, item, price })
+  }
+
+  // Selling to another team: they pay in person, and the money is added here.
+  function sellClue(round: RoundNumber, price: number): void {
+    checkPrice(price)
+    addMoney(price)
+    sales.value.push({ round, price })
+  }
+
+  // Back to a brand-new game: not started, starting money, nothing unlocked or decided.
   function reset(): void {
     const fresh = structuredClone(NEW_GAME)
-    team.value = fresh.team
+    started.value = fresh.started
     unlockedRounds.value = fresh.unlockedRounds
-    points.value = fresh.points
-    revealedClueIds.value = fresh.revealedClueIds
-    passedClueIds.value = fresh.passedClueIds
-    trades.value = fresh.trades
-    brokerChoices.value = fresh.brokerChoices
+    money.value = fresh.money
+    wonClues.value = fresh.wonClues
+    purchases.value = fresh.purchases
+    sales.value = fresh.sales
+    brokerInfoRounds.value = fresh.brokerInfoRounds
+    guaranteedBidPrice.value = fresh.guaranteedBidPrice
+    eventAmounts.value = fresh.eventAmounts
+    puzzleStartedAt.value = fresh.puzzleStartedAt
   }
 
   return {
     reset,
-    team,
+    started,
     unlockedRounds,
-    points,
-    revealedClueIds,
-    passedClueIds,
-    trades,
-    brokerChoices,
-    chooseTeam,
+    money,
+    wonClues,
+    purchases,
+    sales,
+    brokerInfoRounds,
+    guaranteedBidPrice,
+    eventAmounts,
+    puzzleStartedAt,
+    startGame,
     isUnlocked,
     unlockRound,
-    addPoints,
-    spendPoints,
-    isRevealed,
-    isPassed,
-    isDecided,
-    investigate,
-    pass,
-    isInvestigateDone,
-    hasBroker,
-    isBrokerDone,
-    chooseBroker,
-    tradeCost,
-    hasDecidedTrade,
-    trade,
+    addMoney,
+    spendMoney,
+    buyBrokerInfo,
+    winGuaranteedBid,
+    applyEvent,
+    applyCharge,
+    startPuzzle,
+    puzzleSecondsLeft,
+    answerPuzzle,
+    hasGuaranteedBid,
+    hasWonClue,
+    winClue,
+    hasBought,
+    buyClue,
+    sellClue,
   }
 })

@@ -17,9 +17,9 @@ function openClues() {
   <main>
     <RouterView />
   </main>
-  <template v-if="game.team">
+  <template v-if="game.started">
     <nav class="bottom-bar">
-      <span>{{ game.team }} team · {{ game.points }} points</span>
+      <span>${{ game.money }}</span>
       <button type="button" @click="openClues">My clues</button>
     </nav>
 

@@ -9,27 +9,24 @@ const router = createRouter({
   history: createWebHistory(),
   routes: [
     { path: '/', component: HomeView },
-    { path: '/team/:team', component: RoundSelectView, props: true },
+    { path: '/rounds', component: RoundSelectView },
     {
-      path: '/team/:team/round/:round',
+      path: '/round/:round',
       component: RoundView,
       props: true,
       // Typing a locked round's URL directly sends you back to round select.
       beforeEnter: (to) => {
-        if (!useGameStore().isUnlocked(toRoundNumber(String(to.params.round)))) {
-          return `/team/${String(to.params.team)}`
-        }
+        if (!useGameStore().isUnlocked(toRoundNumber(String(to.params.round)))) return '/rounds'
       },
     },
   ],
 })
 
-// Before a team is chosen, only team select is allowed.
-// After, team select and other teams' pages send you to your own team.
+// Before the game starts, only the start page is allowed. After, the start page sends you to round select.
 router.beforeEach((to) => {
-  const { team } = useGameStore()
-  if (!team) return to.path === '/' ? true : '/'
-  if (to.path === '/' || to.params.team !== team) return `/team/${team}`
+  const { started } = useGameStore()
+  if (!started) return to.path === '/' ? true : '/'
+  if (to.path === '/') return '/rounds'
 })
 
 export default router
