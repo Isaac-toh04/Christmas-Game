@@ -264,9 +264,8 @@ export const useGameStore = defineStore('game', () => {
     return hasWonClue(round)
   }
 
-  // A bonus event only applies to some teams, so it never holds up the next card.
+  // Done once the team taps an outcome (every team taps one), or the puzzle timer runs out.
   function isEventDone(round: RoundNumber, now: number): boolean {
-    if (events[round].kind === 'outcomes') return true
     if (round in eventAmounts.value) return true
     return events[round].kind === 'puzzle' && puzzleStartedAt.value !== null && puzzleSecondsLeft(round, now) === 0
   }

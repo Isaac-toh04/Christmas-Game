@@ -20,6 +20,7 @@ import {
   type TradeItem,
 } from '@/data/game'
 import ClueContent from '@/components/ClueContent.vue'
+import FlipCard from '@/components/FlipCard.vue'
 import { useGameStore } from '@/stores/game'
 import PriceSlider from '@/components/PriceSlider.vue'
 
@@ -144,7 +145,7 @@ function submitPuzzle() {
 watchEffect(() => {
   const root = document.documentElement.style
   root.setProperty('--primary', roundColors[round.value])
-  root.setProperty('--page-bg', `color-mix(in srgb, ${roundColors[round.value]} 14%, white)`)
+  root.setProperty('--page-bg', `color-mix(in srgb, ${roundColors[round.value]} 18%, #121212)`)
 })
 onUnmounted(() => {
   document.documentElement.style.removeProperty('--primary')
@@ -158,6 +159,23 @@ const unlockedCards = computed(() => {
   if (!game.isBrokerDone(round.value)) return 3
   return 4
 })
+
+// Cards start face down. Tapping one turns it edge-on, swaps sides while it's invisible,
+// then turns it flat again. Works both ways. Resets on leaving the page.
+const FLIP_HALF_MS = 250
+const revealedCards = ref<number[]>([])
+const turningCard = ref<number | null>(null)
+watch(round, () => (revealedCards.value = []))
+
+function flip(card: number) {
+  turningCard.value = card
+  setTimeout(() => {
+    revealedCards.value = revealedCards.value.includes(card)
+      ? revealedCards.value.filter((c) => c !== card)
+      : [...revealedCards.value, card]
+    turningCard.value = null
+  }, FLIP_HALF_MS)
+}
 
 // When a card unlocks, slide it into view.
 const carousel = ref<HTMLDivElement>()
@@ -218,7 +236,13 @@ function confirmTrade() {
 
     <!-- Swipe left and right between the sections. -->
     <div ref="carousel" class="carousel">
-      <section>
+      <section :class="{ turning: turningCard === 1 }">
+        <button v-if="!revealedCards.includes(1)" type="button" class="card-cover" @click="flip(1)">
+          Bid
+        </button>
+        <button v-else type="button" class="card-turn" aria-label="Turn over" @click="flip(1)">
+          ↺
+        </button>
         <h2>Bid</h2>
         <div class="choices">
           <button type="button" :disabled="game.hasWonClue(round)" @click="openBid">
@@ -227,7 +251,16 @@ function confirmTrade() {
         </div>
       </section>
 
-      <section :class="{ locked: unlockedCards < 2 }" :inert="unlockedCards < 2">
+      <section
+        :class="{ locked: unlockedCards < 2, turning: turningCard === 2 }"
+        :inert="unlockedCards < 2"
+      >
+        <button v-if="!revealedCards.includes(2)" type="button" class="card-cover" @click="flip(2)">
+          Event
+        </button>
+        <button v-else type="button" class="card-turn" aria-label="Turn over" @click="flip(2)">
+          ↺
+        </button>
         <h2>Event</h2>
         <p class="subheading">{{ event.title }}</p>
         <div>
@@ -280,7 +313,16 @@ function confirmTrade() {
         </div>
       </section>
 
-      <section :class="{ locked: unlockedCards < 3 }" :inert="unlockedCards < 3">
+      <section
+        :class="{ locked: unlockedCards < 3, turning: turningCard === 3 }"
+        :inert="unlockedCards < 3"
+      >
+        <button v-if="!revealedCards.includes(3)" type="button" class="card-cover" @click="flip(3)">
+          Omniscient Broker
+        </button>
+        <button v-else type="button" class="card-turn" aria-label="Turn over" @click="flip(3)">
+          ↺
+        </button>
         <h2>Omniscient Broker</h2>
         <div class="choices">
           <button
@@ -306,7 +348,16 @@ function confirmTrade() {
         </div>
       </section>
 
-      <section :class="{ locked: unlockedCards < 4 }" :inert="unlockedCards < 4">
+      <section
+        :class="{ locked: unlockedCards < 4, turning: turningCard === 4 }"
+        :inert="unlockedCards < 4"
+      >
+        <button v-if="!revealedCards.includes(4)" type="button" class="card-cover" @click="flip(4)">
+          Trade
+        </button>
+        <button v-else type="button" class="card-turn" aria-label="Turn over" @click="flip(4)">
+          ↺
+        </button>
         <h2>Trade</h2>
         <div>
           <div class="choices">
@@ -449,10 +500,12 @@ function confirmTrade() {
   <dialog ref="revealDialog">
     <template v-if="revealedItem">
       <h2>New clue</h2>
-      <article>
-        <h3>{{ describeItem(revealedItem).title }}</h3>
-        <ClueContent :clue="describeItem(revealedItem)" />
-      </article>
+      <FlipCard :key="itemId(revealedItem)">
+        <article>
+          <h3>{{ describeItem(revealedItem).title }}</h3>
+          <ClueContent :clue="describeItem(revealedItem)" />
+        </article>
+      </FlipCard>
       <button type="button" @click="revealDialog!.close()">Close</button>
     </template>
   </dialog>
@@ -468,18 +521,56 @@ function confirmTrade() {
 
 .round-page h1 {
   margin: 0 0 0.75rem;
-  color: var(--primary);
+  color: var(--accent);
   font-size: 2rem;
 }
 
-/* Not reached yet: greyed out, can't be tapped (inert), and only the card name shows. */
+/* Not reached yet: greyed out and can't be tapped (inert), so it stays face down. */
 .carousel > section.locked {
   opacity: 0.45;
   filter: grayscale(1);
 }
 
-.carousel > section.locked > :not(h2) {
-  visibility: hidden;
+/* The face-down side of a card: round colour with the card's name, covering the card. */
+.carousel > section {
+  position: relative;
+}
+
+.card-cover,
+.card-cover:hover:not(:disabled) {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  background: var(--primary);
+  color: white;
+  font-size: 1.75rem;
+  font-weight: 700;
+}
+
+/* Small button in the top corner of a face-up card that turns it face down again. */
+.card-turn,
+.card-turn:hover:not(:disabled) {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  min-height: 0;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--accent);
+  font-size: 1.5rem;
+}
+
+/* Flip: turns edge-on (turning), sides swap, then turns back flat. Keep in sync with FLIP_HALF_MS. */
+.carousel > section {
+  transition: transform 0.25s ease-in-out;
+}
+
+.carousel > section.turning {
+  transform: perspective(1000px) rotateY(90deg);
 }
 
 /* Event result: a big amount in a coloured box. */
@@ -500,18 +591,18 @@ function confirmTrade() {
 }
 
 .result.gain {
-  background: #e3f3e8;
-  color: #1e6b3a;
+  background: #173a26;
+  color: #7fd6a0;
 }
 
 .result.loss {
-  background: #fbe4e1;
-  color: #a03024;
+  background: #4a1f1b;
+  color: #f29b91;
 }
 
 .result.zero {
-  background: #eee;
-  color: #555;
+  background: #2a2a2a;
+  color: #bbb;
 }
 </style>
 
@@ -534,7 +625,7 @@ dialog label {
 }
 
 .error {
-  color: #c0392b;
+  color: #ff6b5e;
   font-weight: 600;
 }
 
@@ -550,7 +641,7 @@ dialog legend {
   gap: 0.75rem;
   margin-bottom: 0.5rem;
   padding: 0.75rem 1rem;
-  border: 1px solid #ccc;
+  border: 1px solid var(--border);
   border-radius: 8px;
   cursor: pointer;
 }
@@ -561,11 +652,11 @@ dialog legend {
   height: 1.25rem;
   margin: 0;
   padding: 0;
-  accent-color: var(--primary);
+  accent-color: var(--accent);
 }
 
 .option:has(input:checked) {
-  border-color: var(--primary);
+  border-color: var(--accent);
   background: var(--primary-tint);
   font-weight: 600;
 }

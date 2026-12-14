@@ -1,12 +1,20 @@
 /* Temporary basic styling. To remove: delete this file and its import in src/main.ts. */
 
-/* Theme colour. Rounds override --primary (see roundColors in src/data/game.ts); the rest follow it. */
+/* Dark theme. Rounds override --primary (see roundColors in src/data/game.ts); the rest follow it.
+   --primary is the deep round colour (bars, card backs); --accent is its bright version
+   (buttons, headings, highlights). */
 :root {
+  color-scheme: dark;
   --primary: #2f6f4f;
-  --primary-dark: color-mix(in srgb, var(--primary) 80%, black);
-  --primary-tint: color-mix(in srgb, var(--primary) 12%, white);
-  --primary-track: color-mix(in srgb, var(--primary) 22%, white);
-  --page-bg: #f6f6f6;
+  --accent: color-mix(in srgb, var(--primary) 45%, white);
+  --accent-dark: color-mix(in srgb, var(--accent) 85%, black);
+  --primary-tint: color-mix(in srgb, var(--primary) 30%, var(--surface));
+  --primary-track: color-mix(in srgb, var(--primary) 60%, #333);
+  --page-bg: #121212;
+  --surface: color-mix(in srgb, var(--primary) 14%, #33363b);
+  --text: #e8e8e8;
+  --muted: #a0a0a0;
+  --border: #555a60;
 }
 
 body {
@@ -14,7 +22,7 @@ body {
   font-size: 18px;
   font-family: system-ui, sans-serif;
   line-height: 1.5;
-  color: #222;
+  color: var(--text);
   background: var(--page-bg);
 }
 
@@ -28,17 +36,19 @@ body {
   justify-content: space-between;
   gap: 0.5rem;
   padding: 0.5rem 1rem;
-  background: var(--primary);
-  color: white;
-  font-weight: 600;
+  border-top: 2px solid var(--accent);
+  background: #0b0c0d;
+  box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.6);
+  color: var(--accent);
+  font-weight: 700;
 }
 
 .bottom-bar button,
 .bottom-bar button:hover:not(:disabled) {
   flex-shrink: 0;
   white-space: nowrap;
-  background: white;
-  color: var(--primary);
+  background: var(--accent);
+  color: #111;
 }
 
 /* Page fills the screen; each page's content is centred vertically in it. */
@@ -81,26 +91,27 @@ ul {
   padding: 0;
 }
 
-/* Buttons are filled with white text: the round colour normally, red (.danger) for Cancel/Back. */
+/* Buttons are filled: the bright round colour with dark text normally, red (.danger) for Cancel/Back. */
 button {
   min-height: 44px; /* comfortable tap size on phones */
   padding: 0.5rem 1rem;
   border: none;
   border-radius: 6px;
-  background: var(--primary);
-  color: white;
+  background: var(--accent);
+  color: #111;
   font: inherit;
   cursor: pointer;
 }
 
 button.danger {
   background: #c0392b;
+  color: white;
 }
 
 /* Only real mouse hovers: on phones :hover sticks after a tap. */
 @media (hover: hover) {
   button:hover:not(:disabled) {
-    background: var(--primary-dark);
+    background: var(--accent-dark);
   }
 
   button.danger:hover:not(:disabled) {
@@ -127,8 +138,10 @@ input {
   box-sizing: border-box;
   margin: 0.25rem 0 0.75rem;
   padding: 0.5rem;
-  border: 1px solid #ccc;
+  border: 1px solid var(--border);
   border-radius: 6px;
+  background: var(--page-bg);
+  color: inherit;
   font: inherit;
 }
 
@@ -138,10 +151,12 @@ dialog {
   border: none;
   border-radius: 10px;
   padding: 1.5rem;
+  background: var(--surface);
+  color: var(--text);
 }
 
 dialog::backdrop {
-  background: rgba(0, 0, 0, 0.5);
+  background: rgba(0, 0, 0, 0.7);
 }
 
 /* Pop-ups and choice rows lay out their content in a column with gaps. */
@@ -181,7 +196,7 @@ dialog button {
   min-height: 0;
   padding: 0.25rem 0.5rem;
   background: none;
-  color: #888;
+  color: var(--muted);
   font-size: 0.85rem;
   text-decoration: underline;
 }
@@ -191,11 +206,11 @@ article {
   margin-bottom: 1rem;
   padding: 1rem;
   border-radius: 8px;
-  background: white;
+  background: var(--surface);
 }
 
 article {
-  border: 1px solid #e2e2e2;
+  border: 1px solid var(--border);
 }
 
 button:disabled {
@@ -231,7 +246,7 @@ button:disabled {
 
 .carousel > section > .subheading {
   margin: -0.75rem 0 1rem;
-  color: #555;
+  color: var(--muted);
   font-weight: 600;
 }
 

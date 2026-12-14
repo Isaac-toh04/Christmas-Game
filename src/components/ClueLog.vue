@@ -84,7 +84,7 @@ function open(entry: LogEntry) {
 }
 
 .clue-log small {
-  color: var(--primary);
+  color: var(--accent);
   font-weight: 600;
 }
 
@@ -103,6 +103,6 @@ function open(entry: LogEntry) {
 }
 
 .empty {
-  color: #777;
+  color: var(--muted);
 }
 </style>

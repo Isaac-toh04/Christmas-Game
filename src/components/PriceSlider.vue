@@ -50,7 +50,7 @@ function step(by: number) {
   padding: 0;
   border: none;
   background: transparent;
-  accent-color: var(--primary);
+  accent-color: var(--accent);
   touch-action: pan-y;
   appearance: none;
   -webkit-appearance: none;
@@ -68,8 +68,8 @@ function step(by: number) {
   height: 32px;
   margin-top: -11px;
   border-radius: 50%;
-  background: var(--primary);
-  border: 3px solid white;
+  background: var(--accent);
+  border: 3px solid var(--surface);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
 }
 
@@ -83,8 +83,8 @@ function step(by: number) {
   width: 26px;
   height: 26px;
   border-radius: 50%;
-  background: var(--primary);
-  border: 3px solid white;
+  background: var(--accent);
+  border: 3px solid var(--surface);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
 }
 </style>
