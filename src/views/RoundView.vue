@@ -151,7 +151,7 @@ onUnmounted(() => {
   document.documentElement.style.removeProperty('--page-bg')
 })
 
-// Cards unlock one at a time: Bid, then Event, then Broker, then Trade. Locked cards show greyed out.
+// Cards unlock one at a time: Bid, then Event, then Broker, then Trade. Locked cards show greyed out, name only.
 const unlockedCards = computed(() => {
   if (!game.isBidDone(round.value)) return 1
   if (!game.isEventDone(round.value, now.value)) return 2
@@ -472,10 +472,14 @@ function confirmTrade() {
   font-size: 2rem;
 }
 
-/* Not reached yet: greyed out and can't be tapped (inert). */
+/* Not reached yet: greyed out, can't be tapped (inert), and only the card name shows. */
 .carousel > section.locked {
   opacity: 0.45;
   filter: grayscale(1);
+}
+
+.carousel > section.locked > :not(h2) {
+  visibility: hidden;
 }
 
 /* Event result: a big amount in a coloured box. */

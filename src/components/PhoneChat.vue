@@ -2,7 +2,7 @@
 import { computed, nextTick, ref } from 'vue'
 import type { ChatMessage } from '@/data/game'
 
-// A full-screen dark message app showing one chat, used to display a digital clue.
+// One chat inside the phone's message app. The back arrow returns to the chat list.
 const props = defineProps<{
   contact: string
   messages: ChatMessage[]
@@ -30,18 +30,18 @@ async function send() {
 <template>
   <div class="phone">
     <div class="status-bar">
-      <span>{{ messages.at(-1)?.time }}</span>
+      <span>23:59</span>
       <span>▂▄▆ ▮</span>
     </div>
     <header class="chat-header">
-      <button type="button" class="back" aria-label="Close" @click="$emit('close')">‹</button>
+      <button type="button" class="back" aria-label="Back" @click="$emit('close')">‹</button>
       <span class="avatar">{{ contact[0] }}</span>
       <strong>{{ contact }}</strong>
     </header>
     <div ref="chat" class="chat">
       <div v-for="(m, i) in allMessages" :key="i" :class="['bubble', m.from, { deleted: m.deleted }]">
         <span>{{ m.deleted ? 'This message was deleted' : m.text }}</span>
-        <small>{{ m.time }}</small>
+        <small v-if="m.time">{{ m.time }}</small>
         <small v-if="m.undelivered" class="undelivered">Not delivered</small>
       </div>
     </div>

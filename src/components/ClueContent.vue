@@ -1,25 +1,33 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import type { Clue } from '@/data/game'
-import PhoneChat from '@/components/PhoneChat.vue'
+import PhoneApp from '@/components/PhoneApp.vue'
+import SearchHistory from '@/components/SearchHistory.vue'
 
-// Shows a clue's body: plain text, or a button that opens the chat on a full-screen phone.
+// Shows a clue's body: plain text, or a button that opens a full-screen phone
+// (a message app, or a browser's search history).
 defineProps<{ clue: Clue }>()
 
 const phoneDialog = ref<HTMLDialogElement>()
 </script>
 
 <template>
-  <template v-if="'phone' in clue">
+  <p v-if="'text' in clue" class="clue-text">{{ clue.text }}</p>
+  <template v-else>
     <button type="button" @click="phoneDialog!.showModal()">Open phone</button>
     <dialog ref="phoneDialog" class="phone-dialog">
-      <PhoneChat :contact="clue.phone.contact" :messages="clue.phone.messages" @close="phoneDialog!.close()" />
+      <PhoneApp v-if="'chats' in clue" :chats="clue.chats" @close="phoneDialog!.close()" />
+      <SearchHistory v-else :searches="clue.searches" @close="phoneDialog!.close()" />
     </dialog>
   </template>
-  <p v-else>{{ clue.text }}</p>
 </template>
 
 <style scoped>
+/* Keeps the line breaks written in game.ts, e.g. for lists. */
+.clue-text {
+  white-space: pre-line;
+}
+
 /* Covers the whole screen, on top of the clue pop-up. */
 .phone-dialog {
   width: 100vw;
