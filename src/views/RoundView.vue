@@ -8,6 +8,7 @@ import {
   describeItem,
   itemId,
   itemName,
+  EVENT_LAST_ROUND,
   GUARANTEED_BID_ROUND,
   MAX_BID,
   MAX_TRADE_PRICE,
@@ -122,6 +123,17 @@ const puzzleTimer = computed(() => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 })
 
+// The pop-up gets more frantic as time runs out: red timer from 1 minute,
+// shaking from 30 seconds, violent shaking from 10 seconds.
+const puzzleUrgency = computed(() => {
+  if (event.value.kind !== 'puzzle' || game.puzzleStartedAt === null) return ''
+  const s = puzzleSecondsLeft.value
+  if (s <= 0 || s > 60) return ''
+  if (s <= 10) return 'panic'
+  if (s <= 30) return 'shake'
+  return 'warn'
+})
+
 // Starting goes straight into the answer pop-up with the timer running.
 function startPuzzle() {
   game.startPuzzle(round.value)
@@ -152,12 +164,24 @@ onUnmounted(() => {
   document.documentElement.style.removeProperty('--page-bg')
 })
 
-// Cards unlock one at a time: Bid, then Event, then Broker, then Trade. Locked cards show greyed out, name only.
+// Card ids: 1 Bid, 2 Event, 3 Broker, 4 Trade. Left to right on screen they go Bid, Event,
+// Broker, Trade, except in EVENT_LAST_ROUND where Event moves to the end, after Trade.
+const cardOrder = computed(() => (round.value === EVENT_LAST_ROUND ? [1, 3, 4, 2] : [1, 2, 3, 4]))
+
+function isCardDone(card: number): boolean {
+  if (card === 1) return game.isBidDone(round.value)
+  if (card === 2) return game.isEventDone(round.value, now.value)
+  if (card === 3) return game.isBrokerDone(round.value)
+  return true // Trade is optional, so it never holds up the card after it.
+}
+
+// Cards unlock one at a time, in screen order: each once the one before it is done.
+// Locked cards show greyed out and face down.
 const unlockedCards = computed(() => {
-  if (!game.isBidDone(round.value)) return 1
-  if (!game.isEventDone(round.value, now.value)) return 2
-  if (!game.isBrokerDone(round.value)) return 3
-  return 4
+  const order = cardOrder.value
+  let count = 1
+  while (count < order.length && isCardDone(order[count - 1]!)) count++
+  return order.slice(0, count)
 })
 
 // Cards start face down. Tapping one turns it edge-on, swaps sides while it's invisible,
@@ -179,10 +203,12 @@ function flip(card: number) {
 
 // When a card unlocks, slide it into view.
 const carousel = ref<HTMLDivElement>()
-watch(unlockedCards, async (count, previous) => {
-  if (count <= previous) return
+watch(unlockedCards, async (cards, previous) => {
+  const newCard = cards.find((c) => !previous.includes(c))
+  if (newCard === undefined) return
   await nextTick()
-  carousel.value!.children[count - 1]!.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' })
+  // Sections are written in id order, so card N is child N - 1.
+  carousel.value!.children[newCard - 1]!.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' })
 })
 
 function formatAmount(amount: number): string {
@@ -252,8 +278,9 @@ function confirmTrade() {
       </section>
 
       <section
-        :class="{ locked: unlockedCards < 2, turning: turningCard === 2 }"
-        :inert="unlockedCards < 2"
+        :class="{ locked: !unlockedCards.includes(2), turning: turningCard === 2 }"
+        :style="{ order: cardOrder.indexOf(2) }"
+        :inert="!unlockedCards.includes(2)"
       >
         <button v-if="!revealedCards.includes(2)" type="button" class="card-cover" @click="flip(2)">
           Event
@@ -285,13 +312,8 @@ function confirmTrade() {
               <strong>{{ formatAmount(game.eventAmounts[round]!) }}</strong>
             </div>
             <template v-else>
-              <p v-if="event.amount > game.money" class="error">Not enough money</p>
               <div class="choices">
-                <button
-                  type="button"
-                  :disabled="event.amount > game.money"
-                  @click="game.applyCharge(round)"
-                >
+                <button type="button" @click="game.applyCharge(round)">
                   Start
                 </button>
               </div>
@@ -314,8 +336,9 @@ function confirmTrade() {
       </section>
 
       <section
-        :class="{ locked: unlockedCards < 3, turning: turningCard === 3 }"
-        :inert="unlockedCards < 3"
+        :class="{ locked: !unlockedCards.includes(3), turning: turningCard === 3 }"
+        :style="{ order: cardOrder.indexOf(3) }"
+        :inert="!unlockedCards.includes(3)"
       >
         <button v-if="!revealedCards.includes(3)" type="button" class="card-cover" @click="flip(3)">
           Omniscient Broker
@@ -349,8 +372,9 @@ function confirmTrade() {
       </section>
 
       <section
-        :class="{ locked: unlockedCards < 4, turning: turningCard === 4 }"
-        :inert="unlockedCards < 4"
+        :class="{ locked: !unlockedCards.includes(4), turning: turningCard === 4 }"
+        :style="{ order: cardOrder.indexOf(4) }"
+        :inert="!unlockedCards.includes(4)"
       >
         <button v-if="!revealedCards.includes(4)" type="button" class="card-cover" @click="flip(4)">
           Trade
@@ -445,10 +469,10 @@ function confirmTrade() {
     </template>
   </dialog>
 
-  <dialog ref="puzzleDialog" class="trade-dialog">
+  <dialog ref="puzzleDialog" :class="['trade-dialog', puzzleUrgency]">
     <template v-if="event.kind === 'puzzle' && game.puzzleStartedAt !== null">
       <template v-if="puzzleSecondsLeft > 0">
-        <h2>{{ puzzleTimer }}</h2>
+        <h2 class="puzzle-timer">{{ puzzleTimer }}</h2>
         <fieldset>
           <label v-for="option in event.options" :key="option" class="option">
             <input v-model="puzzleChoice" type="radio" :value="option" />
@@ -666,4 +690,67 @@ dialog legend {
   cursor: not-allowed;
 }
 
+
+/* Puzzle timer urgency (see puzzleUrgency). */
+.warn .puzzle-timer,
+.shake .puzzle-timer,
+.panic .puzzle-timer {
+  color: #ff4d4d;
+}
+
+.shake {
+  animation: shake 0.5s ease-in-out infinite;
+}
+
+.shake .puzzle-timer {
+  animation: pulse 1s ease-in-out infinite;
+}
+
+.panic {
+  box-shadow: 0 0 40px 8px rgba(255, 40, 40, 0.6);
+  animation: shake-hard 0.25s linear infinite;
+}
+
+.panic .puzzle-timer {
+  font-size: 3rem;
+  animation: pulse 0.5s ease-in-out infinite;
+}
+
+@keyframes shake {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  25% {
+    transform: translate(-3px, 1px) rotate(-0.5deg);
+  }
+  75% {
+    transform: translate(3px, -1px) rotate(0.5deg);
+  }
+}
+
+@keyframes shake-hard {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  20% {
+    transform: translate(-8px, 4px) rotate(-1.5deg);
+  }
+  40% {
+    transform: translate(7px, -5px) rotate(1.5deg);
+  }
+  60% {
+    transform: translate(-6px, -3px) rotate(-1deg);
+  }
+  80% {
+    transform: translate(8px, 3px) rotate(1deg);
+  }
+}
+
+@keyframes pulse {
+  50% {
+    transform: scale(1.12);
+  }
+}
 </style>

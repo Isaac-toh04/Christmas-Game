@@ -159,8 +159,10 @@ export const useGameStore = defineStore('game', () => {
     const event = events[round]
     if (event.kind !== 'charge') throw new Error(`Round ${round} event is not a charge`)
     if (round in eventAmounts.value) throw new Error(`Event already applied in round ${round}`)
-    spendMoney(event.amount)
-    eventAmounts.value[round] = -event.amount
+    // Never below $0: a team that can't pay the full amount pays what it has.
+    const charged = Math.min(event.amount, money.value)
+    spendMoney(charged)
+    eventAmounts.value[round] = -charged
   }
 
   function puzzleEvent(round: RoundNumber) {
@@ -270,8 +272,9 @@ export const useGameStore = defineStore('game', () => {
     return events[round].kind === 'puzzle' && puzzleStartedAt.value !== null && puzzleSecondsLeft(round, now) === 0
   }
 
+  // Done once the team buys the broker's info, or taps Done to skip it.
   function isBrokerDone(round: RoundNumber): boolean {
-    return brokerDoneRounds.value.includes(round)
+    return brokerInfoRounds.value.includes(round) || brokerDoneRounds.value.includes(round)
   }
 
   function finishBroker(round: RoundNumber): void {

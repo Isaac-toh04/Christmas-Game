@@ -32,7 +32,8 @@ export interface Chat {
 }
 export type PhoneClue = { title: string; chats: Chat[] }
 export type SearchClue = { title: string; searches: string[] }
-export type InterviewClue = { title: string; interviews: { name: string; quote: string }[] }
+// Interviews: each person's name as a header with their words in italics. An optional note follows in plain text.
+export type InterviewClue = { title: string; interviews: { name: string; quote: string }[]; note?: string }
 export type Clue = TextClue | PhoneClue | SearchClue | InterviewClue
 
 // The three clues of one round.
@@ -65,7 +66,7 @@ export const clues: Record<RoundNumber, RoundClues> = {
   1: {
     forensic: { title: 'Round 1 Forensic', text: 'A bunch of bags, lipstick and a lighter' },
     social: { title: 'Round 1 Social', text: "Guest list and favourite activity\n\nChief investigator (smoking)\nClara (bob)\nViolet (gardening)\nPistis (sports)\nEphora (shopping)\nJude (smoking)\nBob (smoking)\nNPC1\nNPC2\nJunjie (dying)\nSanta" },
-    digital: { title: 'Round 1 Digital', text: "The culprit installed some virus on the cameras, leaving only a short piece of footage. In the footage, an unidentified guest, smoking a cigarette, was seen walking beside. Clara notices Bob heading her way and nervously brushes her hair and adjusts her clothes." },
+    digital: { title: 'Round 1 Digital', text: "The culprit installed some virus on the cameras, leaving only a short piece of footage. In the footage, an unidentified guest, smoking a cigarette, was seen walking beside santa. Clara notices Bob heading her way and nervously brushes her hair and adjusts her clothes." },
   },
   2: {
     forensic: { title: 'Round 2 Forensic', text: "A strange chemical was found lingering on santa’s bedsheets. It holds properties of a light sweet scent and when in contact with fabric, it stains it purple." },
@@ -110,7 +111,11 @@ export const clues: Record<RoundNumber, RoundClues> = {
   },
   3: {
     forensic: { title: 'Round 3 Forensic', text: "The objects examined are… a jacket from the investigation unit? Upon examining prints, you find one person’s handprints, rather large, all around the room. Just as you were about to examine the prints, a mysterious figure appears behind you and tries to stab you. You manage to get away, but barely;" },
-    social: { title: 'Round 3 Social', text: "Tall person, often smoking a cigar. Junjie was also identified and was observed to be walking past the building often. However, he never enters it." },
+    social: {
+      title: 'Round 3 Social',
+      interviews: [{ name: 'Bystander', quote: "There's often a strange tall person going in and out of the building. They seem to always be smoking too" }],
+      note: "Junjie was also identified and was observed to be walking past the building often. However, he never enters it.",
+    },
     digital: {
       title: 'Round 3 Digital',
       searches: ["How to kill some1", "How to get away with murder", "How to make poison gas", "How to make explosives"],
@@ -122,8 +127,8 @@ export const clues: Record<RoundNumber, RoundClues> = {
 export const MAX_BID = 30
 
 // Price range for buying or selling a clue between teams.
-export const MIN_TRADE_PRICE = 30
-export const MAX_TRADE_PRICE = 60
+export const MIN_TRADE_PRICE = 25
+export const MAX_TRADE_PRICE = 50
 
 // One event per round. Either the host announces an outcome and the team applies it,
 // or the team answers a timed puzzle and only the correct answer earns the reward.
@@ -147,21 +152,25 @@ export const events: Record<RoundNumber, GameEvent> = {
     options: ['Box 1', 'Box 2', 'Box 3', 'Box 4'],
     answer: 'Box 1',
     reward: 30,
-    seconds: 4 * 60,
+    seconds: 3 * 60,
   },
   3: {
     kind: 'charge',
     title: 'Final event phase',
-    amount: 25,
+    amount: 15,
   },
 }
 
 // What the Omniscient Broker charges for its info each round.
 export const brokerInfoPrice: Record<RoundNumber, number> = {
-  1: 50,
-  2: 55,
-  3: 50,
+  1: 35,
+  2: 40,
+  3: 45,
 }
+
+// Round 1 only: the Event card comes last, after Trade. The host announces the event
+// earlier, but its effect only applies at the end of the round.
+export const EVENT_LAST_ROUND: RoundNumber = 1
 
 // Round 2 only: one team wins this from the broker in a live auction. Their next bid is free and won.
 export const GUARANTEED_BID_ROUND: RoundNumber = 2

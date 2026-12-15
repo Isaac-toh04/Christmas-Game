@@ -15,9 +15,10 @@ const phoneDialog = ref<HTMLDialogElement>()
   <p v-if="'text' in clue" class="clue-text">{{ clue.text }}</p>
   <div v-else-if="'interviews' in clue">
     <section v-for="interview in clue.interviews" :key="interview.name" class="interview">
-      <h4>{{ interview.name }}</h4>
+      <h4>{{ interview.name }}:</h4>
       <p class="clue-text"><em>{{ interview.quote }}</em></p>
     </section>
+    <p v-if="clue.note" class="clue-text">{{ clue.note }}</p>
   </div>
   <template v-else>
     <button type="button" @click="phoneDialog!.showModal()">Open phone</button>
