@@ -68,16 +68,15 @@ const validAmount = computed(() => {
   return amount !== '' && Number.isInteger(amount) && amount >= 1 ? amount : null
 })
 const giveItemId = ref('')
+const removeItemId = ref('')
 
-// Every clue and broker info in the game that this team doesn't have yet.
-const givableItems = computed(() =>
-  roundNumbers
-    .flatMap((round): TradeItem[] => [
-      ...clueTypes.map((clueType): TradeItem => ({ kind: 'clue', round, clueType })),
-      { kind: 'broker', round },
-    ])
-    .filter((item) => !game.hasBought(item)),
-)
+// Every clue and broker info in the game.
+const allItems = roundNumbers.flatMap((round): TradeItem[] => [
+  ...clueTypes.map((clueType): TradeItem => ({ kind: 'clue', round, clueType })),
+  { kind: 'broker', round },
+])
+const givableItems = computed(() => allItems.filter((item) => !game.hasBought(item)))
+const removableItems = computed(() => allItems.filter((item) => game.hasBought(item)))
 
 function openHostDialog() {
   hostPasswordInput.value = ''
@@ -85,6 +84,7 @@ function openHostDialog() {
   hostUnlocked.value = false
   moneyAmount.value = ''
   giveItemId.value = ''
+  removeItemId.value = ''
   hostDialog.value!.showModal()
 }
 
@@ -115,6 +115,13 @@ function giveClue() {
   giveItemId.value = ''
 }
 
+function removeClue() {
+  const item = removableItems.value.find((i) => itemId(i) === removeItemId.value)
+  if (!item) throw new Error(`Nothing to remove with id "${removeItemId.value}"`)
+  game.removeItem(item)
+  removeItemId.value = ''
+}
+
 function unlock() {
   if (passwordInput.value !== roundPasswords[selectedRound.value]) {
     wrongPassword.value = true
@@ -142,13 +149,13 @@ function unlock() {
     </div>
   </div>
   <div class="host-links">
-    <button type="button" class="host-reset" @click="openHostDialog">Host</button>
+    <button type="button" class="host-reset" @click="openHostDialog">Host Panel</button>
     <button type="button" class="host-reset" @click="openResetDialog">Reset game</button>
   </div>
 
   <dialog ref="hostDialog">
     <form v-if="!hostUnlocked" @submit.prevent="unlockHost">
-      <h2>Host</h2>
+      <h2>Host Panel</h2>
       <label>
         Host password
         <input v-model="hostPasswordInput" type="password" />
@@ -158,7 +165,7 @@ function unlock() {
       <button type="button" class="danger" @click="hostDialog!.close()">Cancel</button>
     </form>
     <div v-else>
-      <h2>Host</h2>
+      <h2>Host Panel</h2>
       <p class="host-money">${{ game.money }}</p>
       <label>
         Amount
@@ -179,7 +186,17 @@ function unlock() {
           </option>
         </select>
       </label>
-      <button type="button" :disabled="giveItemId === ''" @click="giveClue">Give</button>
+      <button type="button" class="host-wide" :disabled="giveItemId === ''" @click="giveClue">Give</button>
+      <label>
+        Remove clue
+        <select v-model="removeItemId">
+          <option value="" disabled>Choose</option>
+          <option v-for="item in removableItems" :key="itemId(item)" :value="itemId(item)">
+            {{ describeItem(item).title }}
+          </option>
+        </select>
+      </label>
+      <button type="button" class="host-wide" :disabled="removeItemId === ''" @click="removeClue">Remove</button>
       <button type="button" class="danger" @click="hostDialog!.close()">Close</button>
     </div>
   </dialog>
@@ -242,5 +259,11 @@ function unlock() {
 
 .host-row button {
   flex: 1;
+}
+
+.host-row,
+.host-wide {
+  width: 100%;
+  margin-bottom: 0.75rem;
 }
 </style>

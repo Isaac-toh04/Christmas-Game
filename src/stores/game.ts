@@ -255,6 +255,19 @@ export const useGameStore = defineStore('game', () => {
     givenItems.value.push(item)
   }
 
+  // Host panel: take a clue or broker info away, however the team got it. No money changes hands.
+  function removeItem(item: TradeItem): void {
+    if (!hasBought(item)) throw new Error(`Team doesn't have ${describeItem(item).title}`)
+    const id = itemId(item)
+    if (item.kind === 'clue') {
+      wonClues.value = wonClues.value.filter((w) => !(w.round === item.round && w.clueType === item.clueType))
+    } else {
+      brokerInfoRounds.value = brokerInfoRounds.value.filter((r) => r !== item.round)
+    }
+    purchases.value = purchases.value.filter((p) => itemId(p.item) !== id)
+    givenItems.value = givenItems.value.filter((g) => itemId(g) !== id)
+  }
+
   // Buying from another team: pay them in person, and the clue or broker info shows up here.
   // Broker info can be from this round or an earlier one; a clue only from this round.
   function buyClue(round: RoundNumber, item: TradeItem, price: number): void {
@@ -326,6 +339,7 @@ export const useGameStore = defineStore('game', () => {
     brokerDoneRounds,
     givenItems,
     giveItem,
+    removeItem,
     isBidDone,
     isEventDone,
     isBrokerDone,
