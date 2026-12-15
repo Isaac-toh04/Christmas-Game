@@ -54,6 +54,8 @@ interface SavedState {
   puzzleStartedAt: number | null
   // Rounds where the team pressed Done on the Omniscient Broker card.
   brokerDoneRounds: RoundNumber[]
+  // Clues and broker info the host handed out from the Host panel.
+  givenItems: TradeItem[]
 }
 
 const NEW_GAME: SavedState = {
@@ -68,6 +70,7 @@ const NEW_GAME: SavedState = {
   eventAmounts: {},
   puzzleStartedAt: null,
   brokerDoneRounds: [],
+  givenItems: [],
 }
 
 // Starts from a new game and overwrites it with whatever was saved, so any field
@@ -92,9 +95,10 @@ export const useGameStore = defineStore('game', () => {
   const eventAmounts = ref(saved.eventAmounts)
   const puzzleStartedAt = ref(saved.puzzleStartedAt)
   const brokerDoneRounds = ref<RoundNumber[]>(saved.brokerDoneRounds)
+  const givenItems = ref<TradeItem[]>(saved.givenItems)
 
   watch(
-    [started, unlockedRounds, money, wonClues, purchases, sales, brokerInfoRounds, guaranteedBidPrice, eventAmounts, puzzleStartedAt, brokerDoneRounds],
+    [started, unlockedRounds, money, wonClues, purchases, sales, brokerInfoRounds, guaranteedBidPrice, eventAmounts, puzzleStartedAt, brokerDoneRounds, givenItems],
     () => {
       const state: SavedState = {
         started: started.value,
@@ -108,6 +112,7 @@ export const useGameStore = defineStore('game', () => {
         eventAmounts: eventAmounts.value,
         puzzleStartedAt: puzzleStartedAt.value,
         brokerDoneRounds: brokerDoneRounds.value,
+        givenItems: givenItems.value,
       }
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
     },
@@ -240,7 +245,14 @@ export const useGameStore = defineStore('game', () => {
     if (item.kind === 'clue' && wonClues.value.some((w) => w.round === item.round && w.clueType === item.clueType)) {
       return true
     }
+    if (givenItems.value.some((g) => itemId(g) === itemId(item))) return true
     return purchases.value.some((p) => itemId(p.item) === itemId(item))
+  }
+
+  // Host panel: hand this team a clue or broker info for free, to fix a mistake.
+  function giveItem(item: TradeItem): void {
+    if (hasBought(item)) throw new Error(`Already have ${describeItem(item).title}`)
+    givenItems.value.push(item)
   }
 
   // Buying from another team: pay them in person, and the clue or broker info shows up here.
@@ -296,6 +308,7 @@ export const useGameStore = defineStore('game', () => {
     eventAmounts.value = fresh.eventAmounts
     puzzleStartedAt.value = fresh.puzzleStartedAt
     brokerDoneRounds.value = fresh.brokerDoneRounds
+    givenItems.value = fresh.givenItems
   }
 
   return {
@@ -311,6 +324,8 @@ export const useGameStore = defineStore('game', () => {
     eventAmounts,
     puzzleStartedAt,
     brokerDoneRounds,
+    givenItems,
+    giveItem,
     isBidDone,
     isEventDone,
     isBrokerDone,

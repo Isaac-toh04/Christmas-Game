@@ -132,7 +132,8 @@ li {
   margin-bottom: 0.75rem;
 }
 
-input {
+input,
+select {
   display: block;
   width: 100%;
   box-sizing: border-box;

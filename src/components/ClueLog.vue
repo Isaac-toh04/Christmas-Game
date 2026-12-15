@@ -32,6 +32,9 @@ const rounds = computed(() =>
         isBroker: p.item.kind === 'broker',
       })
     }
+    for (const item of game.givenItems.filter((g) => g.round === round)) {
+      entries.push({ source: 'Given by host', clue: describeItem(item), isBroker: item.kind === 'broker' })
+    }
     return { round, entries }
   }),
 )

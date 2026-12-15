@@ -1,7 +1,16 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { RESET_PASSWORD, roundNumbers, roundPasswords, type RoundNumber } from '@/data/game'
+import {
+  clueTypes,
+  describeItem,
+  itemId,
+  RESET_PASSWORD,
+  roundNumbers,
+  roundPasswords,
+  type RoundNumber,
+  type TradeItem,
+} from '@/data/game'
 import { useGameStore } from '@/stores/game'
 
 const router = useRouter()
@@ -47,6 +56,65 @@ function resetGame() {
   router.replace('/')
 }
 
+// Host panel: fix a team's money or hand them a clue. Asks for the host password each time it opens.
+const hostDialog = ref<HTMLDialogElement>()
+const hostPasswordInput = ref('')
+const wrongHostPassword = ref(false)
+const hostUnlocked = ref(false)
+const moneyAmount = ref<number | ''>('')
+// A whole number of at least $1, or null while the box is empty or invalid.
+const validAmount = computed(() => {
+  const amount = moneyAmount.value
+  return amount !== '' && Number.isInteger(amount) && amount >= 1 ? amount : null
+})
+const giveItemId = ref('')
+
+// Every clue and broker info in the game that this team doesn't have yet.
+const givableItems = computed(() =>
+  roundNumbers
+    .flatMap((round): TradeItem[] => [
+      ...clueTypes.map((clueType): TradeItem => ({ kind: 'clue', round, clueType })),
+      { kind: 'broker', round },
+    ])
+    .filter((item) => !game.hasBought(item)),
+)
+
+function openHostDialog() {
+  hostPasswordInput.value = ''
+  wrongHostPassword.value = false
+  hostUnlocked.value = false
+  moneyAmount.value = ''
+  giveItemId.value = ''
+  hostDialog.value!.showModal()
+}
+
+function unlockHost() {
+  if (hostPasswordInput.value !== RESET_PASSWORD) {
+    wrongHostPassword.value = true
+    return
+  }
+  hostUnlocked.value = true
+}
+
+function addHostMoney() {
+  if (validAmount.value === null) throw new Error(`Invalid amount: ${moneyAmount.value}`)
+  game.addMoney(validAmount.value)
+  moneyAmount.value = ''
+}
+
+function removeHostMoney() {
+  if (validAmount.value === null) throw new Error(`Invalid amount: ${moneyAmount.value}`)
+  game.spendMoney(validAmount.value)
+  moneyAmount.value = ''
+}
+
+function giveClue() {
+  const item = givableItems.value.find((i) => itemId(i) === giveItemId.value)
+  if (!item) throw new Error(`Nothing to give with id "${giveItemId.value}"`)
+  game.giveItem(item)
+  giveItemId.value = ''
+}
+
 function unlock() {
   if (passwordInput.value !== roundPasswords[selectedRound.value]) {
     wrongPassword.value = true
@@ -73,7 +141,48 @@ function unlock() {
       </section>
     </div>
   </div>
-  <button type="button" class="host-reset" @click="openResetDialog">Reset game</button>
+  <div class="host-links">
+    <button type="button" class="host-reset" @click="openHostDialog">Host</button>
+    <button type="button" class="host-reset" @click="openResetDialog">Reset game</button>
+  </div>
+
+  <dialog ref="hostDialog">
+    <form v-if="!hostUnlocked" @submit.prevent="unlockHost">
+      <h2>Host</h2>
+      <label>
+        Host password
+        <input v-model="hostPasswordInput" type="password" />
+      </label>
+      <p v-if="wrongHostPassword">Wrong password.</p>
+      <button type="submit">Open</button>
+      <button type="button" class="danger" @click="hostDialog!.close()">Cancel</button>
+    </form>
+    <div v-else>
+      <h2>Host</h2>
+      <p class="host-money">${{ game.money }}</p>
+      <label>
+        Amount
+        <input v-model.number="moneyAmount" type="number" min="1" step="1" inputmode="numeric" />
+      </label>
+      <div class="host-row">
+        <button type="button" :disabled="validAmount === null" @click="addHostMoney">Add</button>
+        <button type="button" :disabled="validAmount === null || validAmount > game.money" @click="removeHostMoney">
+          Remove
+        </button>
+      </div>
+      <label>
+        Give clue
+        <select v-model="giveItemId">
+          <option value="" disabled>Choose</option>
+          <option v-for="item in givableItems" :key="itemId(item)" :value="itemId(item)">
+            {{ describeItem(item).title }}
+          </option>
+        </select>
+      </label>
+      <button type="button" :disabled="giveItemId === ''" @click="giveClue">Give</button>
+      <button type="button" class="danger" @click="hostDialog!.close()">Close</button>
+    </div>
+  </dialog>
 
   <dialog ref="dialog">
     <form @submit.prevent="unlock">
@@ -109,5 +218,29 @@ function unlock() {
   flex: 1;
   display: flex;
   flex-direction: column;
+}
+
+/* Host and Reset game sit together at the bottom right, just above My clues. */
+.host-links {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: auto;
+}
+
+.host-money {
+  margin: 0 0 0.5rem;
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.host-row {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.host-row button {
+  flex: 1;
 }
 </style>
